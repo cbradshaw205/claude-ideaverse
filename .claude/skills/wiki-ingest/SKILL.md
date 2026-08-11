@@ -1,0 +1,245 @@
+---
+name: wiki-ingest
+description: >-
+  Ingest one unprocessed file from the CAG vault's `_raw` directory into `wiki/` as
+  templated, tagged, bidirectionally-linked notes, then archive the source with
+  two-way provenance. Use this whenever the user mentions `_raw`, ingesting or
+  processing or capturing raw files, turning a document/article/clipping into notes,
+  adding material to the wiki or vault, working through the inbox, or asks "what's in
+  _raw" — even when they don't name the folder or the skill. Also use it when they
+  hand over an article, PDF, or web clipping and want it captured as notes rather
+  than summarized in chat.
+---
+
+# Raw Ingestion
+
+Turn one file in `_raw` into a set of notes that are correctly placed, correctly
+tagged, linked in both directions, indexed, and traceable back to their source —
+then archive the source.
+
+Full rationale, worked examples, and known gaps live in
+`.claude/references/ingestion-workflow.md`. Read it when a decision below is
+ambiguous, when you hit a branch this file only names (chunking, format
+conversion, contradictions), or when the user asks *why* the workflow is shaped
+this way. This file is the operational version; that one is the reasoning.
+
+## Core principle
+
+**Resolve before you write.** Every expensive mistake in ingestion comes from
+creating a note before knowing what already exists. The resolve phase produces no
+files — resist the pull to start writing during it.
+
+## Cadence
+
+Process **exactly one file**, report, and stop for confirmation before touching the
+next one. Do not batch, even when `_raw` holds many files and the user seems to
+want speed.
+
+The stop is the only point where extraction quality gets corrected. Extraction is
+judgment — which topics matter, how finely to split them, what to call them — and
+judgment errors compound silently across files. One correction after file one is
+worth more than a large cleanup after file ten. If the user wants everything
+processed, do file one, report, and ask; they can approve repeatedly.
+
+---
+
+## Phase 0 — Preconditions
+
+Check at the start of an ingest run. Skip if already confirmed earlier in this
+session — but a fresh session cannot know that, so a new session always checks.
+
+| Check | If missing |
+| --- | --- |
+| A MOC exists for every folder under `wiki/` | **Build it before ingesting**, then say so in the report. Read that folder's notes and write the index with a one-line hook each. Resolve depends on MOCs; without one it silently degrades to guessing, which produces duplicates rather than errors |
+| A folder exists but contains **no notes** | A declared-but-unfilled domain — someone created a placeholder. Do not fabricate an index of nothing, and do not treat the folder as an error. Ask what the domain is for if it is not obvious, then write a **stub MOC stating its scope and what belongs there**. That stub is what stops later material defaulting into a neighbouring domain because the empty folder looked unused. Register the matching domain tag in `wiki/tags.md` at the same time — domain tags mirror folders, so the tag is implied by the folder's existence even before a note uses it |
+| `wiki/tags.md` exists | **Build it** from the tags currently in use, grouping into domain / topic / type / time. Ask before retiring anything — consolidating existing tags rewrites notes and is the user's call |
+| `.claude/scripts/vault-check.sh` exists | Do **not** silently skip verification. Do the Phase 7 checks by hand, say in the report that the script was missing, and offer to restore it |
+| `templates/templates.md` read | Read it. Template choice is a real decision, not a default |
+
+Building a missing MOC or tag registry is in scope — they are infrastructure this
+workflow depends on, and ingesting without them degrades quality invisibly. Anything
+that rewrites *existing* notes (retiring tags, moving files between domains) is not:
+ask first.
+
+## Phase 1 — Select and triage
+
+List `_raw` and pick one file. Before reading it in full, classify it:
+
+| Signal | Route |
+| --- | --- |
+| Markdown, text, PDF, image | Normal path (PDFs >10 pages need the `pages` parameter) |
+| `.docx`, `.xlsx`, other binary | Convert first. Never guess at content you cannot read |
+| Too large for one Read | Chunk, and extract topics across **all** chunks before writing anything |
+| Structured records (a CSV of leads) | Not note material — ask |
+| Client names, contract terms, credentials | **Stop and ask** before fanning any of it into the wiki |
+| Source URL already in existing frontmatter | Possible re-ingest — check before extracting |
+| Nothing worth extracting (receipt, logistics, bare URL) | Archive without notes, and **say so explicitly** |
+| Vendor blog, marketing content, analyst piece with a sponsor | Normal path, but separate the **transferable claim** from the **sales conclusion** — see below |
+
+Promotional content deserves its own attention because most web clippings are some
+form of it, and it distorts notes in a specific, hard-to-spot way: the observations
+are usually sound while the *conclusion* quietly points at whatever the author sells.
+A note that absorbs both reads as neutral knowledge and is not.
+
+Tells: a demo or contact CTA, a "where <product> fits" section, a closing line
+framing the topic as the next evolution of the author's product category, or
+statistics cited to reach a conclusion the source is commercially invested in.
+
+Keep the mechanism, drop the pitch, and record the commercial framing in
+`credibility` so the note carries its own reliability. Check the third-party
+citations too — a legitimate study cited beside a weakly-sourced factoid is common,
+and the note should distinguish them rather than inherit the source's confidence.
+
+Triage is cheap and prevents the two worst outcomes: publishing sensitive material
+into a shared knowledge base, and writing confident notes from a file that was
+never fully read.
+
+## Phase 2 — Read and extract
+
+Read the file completely. Never extract from a partial read.
+
+Then extract candidate topics. A candidate is a concept the file *teaches*, not a
+heading it contains. The highest-value candidates are usually **cross-cutting axes
+the source implies but never names** — these are invisible to a heading-by-heading
+pass.
+
+> A six-row legal entity comparison table yielded four notes: the table itself,
+> plus liability, tax treatment, and fundraising capacity. Those three axes appear
+> in every row and are named nowhere in the source.
+
+## Phase 3 — Resolve
+
+**Write nothing during this phase.**
+
+**Read the MOCs.** Read topically relevant ones in full, then read the
+`## Domain notes` section of *every other* MOC. This second part is not optional
+padding — relevance-gating MOC reads is exactly what once left this vault with two
+disconnected islands (20 cross-domain links among the business domains, zero
+involving AI Engineering). Topical similarity is the wrong test for relevance.
+
+Ask explicitly: **does this topic bear on another domain?** Record a link when a
+note elsewhere would change how someone acts on this one. The valuable links are
+the non-obvious ones.
+
+**Search per candidate.** Grep the term *and plausible synonyms* across `wiki/`.
+A term appearing in three notes with no file of its own is a signal to create it,
+not evidence of a duplicate.
+
+**Classify each candidate:**
+
+| Situation | Action |
+| --- | --- |
+| Same concept, same scope | Enrich the existing note. Do not create. Report it as an edit |
+| Same concept, narrower slice | New child note, linked both directions |
+| **Same concept, broader or better-sourced** | **Enrich the hub *and* split out children.** Add the new framing, mechanism, and attribution to the existing note; give genuinely new substance its own child notes. Do not create a second note on the same concept — a stronger source replacing a weaker one is still the same topic, and two competing hubs is the worst outcome |
+| Different concept, adjacent | New note, link only, no content merge |
+| Contradicts an existing note | Keep both claims with attribution, raise in Open Questions. **Never silently overwrite** |
+
+The broader/better-sourced row is the one most likely to be misread as "create a new
+note" — a much stronger source feels like new material. Signs you are in it rather
+than in "narrower slice": the new source defines the *same* term, supplies the
+mechanism behind claims the existing note asserts, or answers a question the existing
+note left open.
+
+When a better source lands, also **revisit what the old one left unresolved**. An
+Open Question or a flagged tension in the existing note may now be answered — update
+it rather than leaving a stale question standing beside its own answer. Upgrade the
+`credibility` field to describe both sources rather than replacing one assessment
+with the other, and make `derived-from` a list.
+
+That last row matters most. An existing note is evidence of what a prior source
+claimed; overwriting it destroys the disagreement, which is usually the most
+valuable thing in the vault.
+
+**Apply the fragmentation test.** A candidate earns its own note only if **both**
+hold:
+
+1. It will accumulate material from future sources, **and**
+2. It would plausibly be linked from an unrelated note
+
+Otherwise it is a section inside another note. This test exists to counteract a
+real bias toward fan-out — a graph full of notes too thin to traverse is worse than
+a few dense ones. Be honest applying it; "will this accumulate?" is a prediction
+that can always be answered yes if you want it to.
+
+## Phase 4 — Write
+
+**Template:** the note that owns the source (URL, credibility assessment) uses the
+**research** template; concepts derived from it use the **general** template with a
+`source:` pointer back. Concentrating source metadata in one hub means a later
+credibility revision touches one file instead of seven.
+
+**Folder:** must match the note's domain tag. Folder and domain tag are one decision.
+
+**Frontmatter:**
+
+| Field | Consideration |
+| --- | --- |
+| `aliases` | Dedupe infrastructure, not decoration. Every alias is a future resolve hit — include abbreviations, the original raw filename, alternate phrasings |
+| `tags` | From `wiki/tags.md` only. Exactly one domain tag. Register a new tag only if it will apply to 3+ notes |
+| `derived-from` | Wikilink to the archived raw file |
+| `credibility` | On source-owning notes. Record undated, unattributed, or general-audience sources honestly |
+| `jurisdiction` | Where legal/tax/regulatory scope applies |
+
+**Body:** follow the template's sections. Open Questions should be CAG-specific and
+decision-oriented — "which of these roles is currently uncovered at CAG" beats
+"what are the key takeaways".
+
+## Phase 5 — Integrate
+
+The most-skipped phase. Skipping it produces orphans that pass every automated check.
+
+- **Edit existing notes' `## Related` sections.** Obsidian generates backlinks automatically; `## Related` is hand-maintained. Editing already-committed notes is normal ingestion work, not an exception.
+- **Update the domain MOC(s)** with each new note and a one-line hook.
+- **Add any cross-domain bridge** to the MOC `## Domain notes` sections, so future ingests inherit it.
+- **Update `wiki/tags.md`** only if a new tag was genuinely justified.
+
+## Phase 6 — Provenance and archive
+
+- Append an **ingestion manifest** to the raw file listing every note derived from it.
+- Move the raw file to `_archived`.
+
+Provenance must resolve both ways: `derived-from` answers "where did this note come
+from", the manifest answers "what did this file become". Neither alone survives a
+question asked from the other end.
+
+## Phase 7 — Verify and report
+
+Run `bash .claude/scripts/vault-check.sh` — wikilink integrity, MOC coverage, tag
+registry compliance, provenance completeness.
+
+**Write shell carefully.** Vault filenames contain spaces. Unquoted `$(find ...)`
+word-splits on them and fails *silently*, producing confident wrong answers rather
+than errors. Use `find -print0` with `while IFS= read -r -d ''`, and quote every
+path. This bug produced three false results in one session — it is the exact
+failure mode that lets a real duplicate through.
+
+Remember what the check does and does not prove: it is **structural, not semantic**.
+Green means links resolve and tags are registered. It says nothing about whether a
+summary is accurate or a topic split was sound. Report it accordingly rather than
+letting "vault clean" imply the notes are good.
+
+### Report format
+
+```
+**Ingested:** <filename> → archived.
+
+| Note | Template | Why |
+|---|---|---|
+| <note> | <research/general> | <one line> |
+
+**N existing notes edited:** <list>
+
+<Judgment calls worth surfacing — topic splits, rejected candidates,
+credibility caveats, anything the user should be able to veto.>
+
+**Remaining in _raw:** <files>. Proceed to <next file>?
+```
+
+Report **edits alongside creations**. A note quietly enriched instead of created is
+the single most useful thing for the user to know, because it is the decision they
+are most likely to disagree with.
+
+Surface the decisions you made, not just the artifacts. If a candidate was rejected
+by the fragmentation test, say which and why. If a source is weak, say so — the
+vault recording its own reliability is worth more than a confident-sounding note.

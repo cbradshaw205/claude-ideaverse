@@ -1,0 +1,12 @@
+{
+  "userIgnoreFilters": [
+    "_archived/",
+    ".claude/",
+    "CLAUDE",
+    "templates/",
+    "_raw/",
+    "_archived/",
+    "_attachments/"
+  ],
+  "alwaysUpdateLinks": true
+}

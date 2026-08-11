@@ -1,0 +1,44 @@
+# --- Obsidian ---
+# Per-machine UI state (pane layout, open tabs, recent files) — churns constantly
+.obsidian/workspace.json
+.obsidian/workspace-mobile.json
+.obsidian/graph.json
+
+# Plugin/theme code is reinstallable from community-plugins.json; keep only
+# manifests and per-plugin settings so the vault reconstitutes cleanly.
+.obsidian/plugins/*/*
+!.obsidian/plugins/*/manifest.json
+!.obsidian/plugins/*/data.json
+.obsidian/themes/
+
+# Obsidian soft-delete
+.trash/
+
+# --- Claude Code ---
+.claude/settings.local.json
+.claude/.raw-seen
+.claude/.connection-state
+.claude/reports/
+
+# --- Your notes ---
+# Nothing here is ignored by default: this repo ships the system, and the notes
+# you write on top of it are yours to version or not. If you would rather keep
+# your vault contents out of a fork of this repo, uncomment the block below.
+#
+# wiki/**
+# !wiki/tags.md
+# _archived/**
+# _raw/**
+# resources/**
+# _attachments/**
+# !**/.gitkeep
+
+# --- OS / editor cruft ---
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.DS_Store
+._*
+*.swp
+*~

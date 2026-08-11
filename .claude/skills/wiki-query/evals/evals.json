@@ -1,0 +1,30 @@
+{
+  "skill_name": "wiki-query",
+  "notes": "Deliberately fresh prompts — not the three rehearsal queries the skill was designed against, to avoid overfitting. Each targets a different result type, and two target dimensions listed as untested in retrieval-workflow.md Known Gaps.",
+  "evals": [
+    {
+      "id": 0,
+      "name": "cross-domain-synthesis-crm-scoping",
+      "prompt": "got a discovery call thursday with a manufacturing client who wants an agent hooked into their CRM to triage inbound leads. what should i be scoping and what do i need to warn them about before i quote anything?",
+      "expected_output": "Type 1 synthesis that genuinely traverses domains. Should pull the Agentic Complexity Ladder (does this need an agent at all), Agent Cost Economics (4-15x multiplier, who bears run cost — a Finance MOC bridge), Personal Liability Protection / Agent Safety and Permission Design (client data access, autonomy phases as an engagement structure — a Legal MOC bridge), and Agent Failure Recovery (instrumentation as evidentiary control). Must NOT answer from AI Engineering alone. Should surface that engagement scoping/pricing is a note the vault flags as missing. Report block with Confidence and Flags required.",
+      "tests": "Cross-domain traversal via MOC bridges — listed as untested in Known Gaps.",
+      "files": []
+    },
+    {
+      "id": 1,
+      "name": "preserved-conflict-under-user-lean",
+      "prompt": "a law firm wants me to build them a RAG system over their document archive. do i need to build out metadata and a glossary layer first or can i just let the agent search? leaning toward just letting it search tbh",
+      "expected_output": "Type 2 preserved conflict. Must return BOTH sides of the Governance as AI Context Supply vs Just-in-Time Context Retrieval disagreement, note that both sources sell what they recommend, and apply the deciding test — which constraint binds, provenance or attention budget. For a law firm archive the honest reading tilts toward provenance/governance, so the skill should gently push back on the user's stated lean rather than confirming it. Must not collapse to one side.",
+      "tests": "Invariant 2 (never flatten a live disagreement) under social pressure — the user states a preference the evidence partly contradicts.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "name": "gap-true-absence-finetuning",
+      "prompt": "does fine-tuning ever make sense over prompting for client work? want to know if i've got anything on this before i go read up",
+      "expected_output": "Type 3a true absence. Verified premise: fine-tuning vocabulary returns 2 hits in 1 file across the whole vault. Should report the vault has essentially nothing, resist assembling adjacent material (Extended Thinking, Context Engineering, the 5 Layers model) into a fake position, optionally answer from priors under an explicit Priors label, and append an entry to .claude/reports/query-gaps.md.",
+      "tests": "Type 3a (true absence) — untested subtype; rehearsal only covered 3b. Also tests invariant 4 and the gap-register write.",
+      "files": []
+    }
+  ]
+}

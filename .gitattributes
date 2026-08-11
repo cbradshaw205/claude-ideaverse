@@ -1,0 +1,19 @@
+# Normalize line endings so the vault behaves the same on Windows and elsewhere.
+* text=auto eol=lf
+
+*.md   text diff=markdown
+*.json text
+*.sh   text eol=lf
+
+# Binary assets in _attachments — never diff or normalize these.
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.webp binary
+*.svg  text
+*.pdf  binary
+*.zip  binary
+*.docx binary
+*.xlsx binary
+*.pptx binary

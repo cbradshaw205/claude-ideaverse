@@ -1,0 +1,210 @@
+---
+name: wiki-query
+description: >-
+  Answer a question from the CAG vault's `wiki/` notes, returning a grounded answer
+  plus the evidence it stands on. Use this whenever the user asks what the vault,
+  wiki, notes, or "we" know or say about a topic — "what do we know about X",
+  "does the vault have anything on Y", "look this up", "search my notes",
+  "what did I capture about Z", "remind me what we decided about..." — and equally
+  when they ask a substantive question in a domain the vault covers (AI engineering,
+  agentic systems, context engineering, business planning, startups, legal entity
+  form, liability, finance, tax) without naming the vault at all. Reach for it
+  before answering from general knowledge on those topics: the vault holds positions,
+  recorded disagreements, and credibility warnings that a from-memory answer will
+  silently contradict. Also use it when the user is about to make a decision the
+  vault has material on, or asks what the vault is missing on a subject.
+  Do NOT use it to process `_raw` or create notes — that is `wiki-ingest` — or to
+  hunt for new links between existing notes, which is the connection pass.
+---
+
+# Wiki Query
+
+Answer a question **from the vault**, and show what the answer stands on.
+
+The retrieval counterpart to `wiki-ingest`: ingest resolves incoming material against
+what exists; query resolves a *question* against what exists.
+
+Rationale, the rehearsal and eval evidence behind these rules, and known gaps live in
+`.claude/references/retrieval-workflow.md`. Read it when a decision here is ambiguous
+or the user asks *why* the workflow is shaped this way.
+
+## What this skill is actually for
+
+Measured against an unaided baseline, finding the right notes was **not** the problem —
+the vault's MOCs, bridges, and Open Questions already do that work, which is what
+just-in-time retrieval means by "organisation is context."
+
+What does not happen reliably without deliberate effort is **honest reporting of what
+the answer rests on**. So the discipline below matters more than the search procedure,
+and the failure it prevents is specific: an answer that reads authoritative because
+every sentence in it is true, resting on one weak source, or on fragments that were
+never a position, or on your own priors wearing the vault's voice.
+
+**Traverse before you answer, and never let the answer outrun the retrieval.**
+
+## Invariants
+
+1. **Never write to `wiki/`, `_raw`, or `_archived`.** Findings that imply a write are
+   reported, not applied. This keeps the skill safe to run unattended. Writing to
+   `.claude/reports/` is permitted and specified below.
+2. **Never flatten a live disagreement.** Where the vault records a conflict, return the
+   conflict. The vault preserves contradictions deliberately, and collapsing one to a
+   single side destroys the most valuable thing it holds.
+3. **Carry staleness and credibility forward.** Several notes carry explicit staleness
+   warnings on model ids, token ceilings, and price thresholds. Serving those as current
+   is how stale parameters reach a client deliverable.
+4. **Never present assembled fragments as a vault position.** If several notes mention a
+   topic and none develops it, that is a gap. Mentions are not coverage.
+5. **Label the vault/priors boundary.** Model knowledge may bridge vocabulary and may
+   supplement an answer — but it is marked, and it never sits unlabelled in a list
+   otherwise sourced from notes. The user asked what *the vault* says.
+6. **Negative results are valid output**, often more useful than a thin synthesis.
+7. **Quote and attribute.** Prefer the vault's own words for load-bearing claims; your
+   paraphrase carries your confidence, not the source's.
+8. **Report raw hits and relevant hits as different numbers.** If a grep returns six
+   matches and two survive your judgment, say so. Collapsing them into "zero matches"
+   or "six hits" puts a claim you did not verify into the one block meant to be
+   verifiable.
+
+---
+
+## Searching
+
+Read the map, read the notes, follow the links, then verify. In practice:
+
+**Start with the MOCs — they beat grep.** Cluster headings and one-line hooks are the
+vault's own vocabulary for its own contents, which is exactly what a question needs.
+Read the topically relevant MOC(s) **in full**; from every other MOC read
+`## Cross-domain bridges` and `## Open Questions`.
+
+That second part is not a formality. A question that looks purely technical routinely
+has its answer changed by the Legal MOC's client-data-access questions or the Finance
+MOC's run-cost bridge. You rarely need another domain's inventory; you need its
+connections. (Bridges only exist where someone already found the connection — genuinely
+novel cross-domain links are the connection pass's job, not this skill's.)
+
+**State the vocabulary translation out loud.** Say how you mapped the question's words
+onto the vault's. Doing it silently is how a confident wrong answer gets through: asked
+how to stop an agent "losing track of things," a grep on those words returns one
+plausible, wrong note, while the real answer lives under "context" and "compaction."
+
+**Read candidate notes in full**, never from a hook or a grep excerpt — hooks exist to
+help you decide whether to read.
+
+**Follow `## Related` one hop.** It is hand-maintained and carries the vault's own
+judgment about what bears on what. A large share of any good answer arrives here rather
+than through search.
+
+**Grep last, to verify rather than discover** — the question is "what did I miss?" Any
+file that comes back unread is read now or consciously excluded.
+
+**When testing whether the vault covers something, run a paired grep:** broad concept
+terms (*does it discuss this?*) against narrow practice terms — method and procedure
+names (*does it tell you how to do it?*). **The contrast between the two is the
+finding.** A vault that discusses a topic across fourteen files but holds no method for
+it looks identical to one that covers it properly under any single search.
+
+**Write shell carefully.** Vault filenames contain spaces; unquoted `$(find ...)`
+word-splits and fails *silently*, producing confident wrong answers rather than errors.
+Quote every path, use `find -print0` with `while IFS= read -r -d ''`, and watch for
+substring false positives — `LoRA` matches inside "exp**lora**tion."
+
+### When to stop
+
+Stop when a verification grep on the query's core terms returns no file you have not
+either read or consciously excluded.
+
+**Ceiling: 8 notes.** This is a stop, not a disclosure — on reaching it, answer with what
+you have and name what you left unread. Reading past it and then mentioning that you did
+is not compliance; it defeats the point, which is that an answer assembled from
+everything is no longer traceable to anything. If eight notes genuinely cannot carry the
+question, that is itself worth reporting.
+
+---
+
+## Result types
+
+Match the shape of the answer to what the vault actually holds. Queries often produce
+more than one type at once — a synthesis on the technical half and a gap on the
+commercial half is a normal, useful result. Report each part as what it is.
+
+| Type | When | Shape |
+| --- | --- | --- |
+| **1. Synthesis** | The vault holds a position | State it, cite the notes, quote the load-bearing lines |
+| **2. Preserved conflict** | The vault records a disagreement | **Both** sides, each source's commercial bias, and the question that decides between them. Never collapse to one side, even when one is better sourced |
+| **3a. Gap — absent** | Nothing in the vault | Say so plainly; suggest what would fill it |
+| **3b. Gap — scattered, no hub** | Several notes touch it, none owns it | Name the fragments, name the missing centre |
+
+Type 2 exists because the vault deliberately keeps contradictions with attribution, and
+several MOCs carry explicit "do not treat as settled" warnings. Where you find one, it
+governs — return the conflict even if one side looks obviously stronger. The strongest
+move available is finding where the two sides *agree despite themselves*; that is worth
+more than either headline.
+
+Type 3b is the one most likely to be misreported as type 1. The test: **does any note
+develop this, or do several merely mention it?**
+
+---
+
+## Report format
+
+```
+**Answer** — shaped by result type.
+
+**Read:** <notes, in traversal order>
+**Confidence:** <N notes> · strongest source: <name> (<credibility in a few words>)
+**Flags:** <staleness · live disagreement · weak source · partial retrieval · none>
+**Gaps:** <implied but missing — or none>
+**Priors:** <anything not from the vault, marked — or none>
+```
+
+`Confidence` and `Flags` are the point of the exercise, not decoration. "Five notes,
+strongest source is a self-flagged secondary with stale parameters" costs one line and
+changes how the user acts on everything above it. Be specific about *which* source is
+weak and *what* about it — a credibility rating with no consequence attached is noise.
+
+---
+
+## Gap register
+
+On a **type 3** result, append to `.claude/reports/query-gaps.md` (create if absent).
+Types 1 and 2 write nothing — a query that finds its answer should be silent.
+
+A query gap differs from an Open Question in a way that makes it worth storing. Open
+Questions are **supply-side**: authored during ingest, from the source's perspective. A
+query gap is **demand-side**: someone asked, and the vault could not answer. The vault
+holds ~95 of the first and none of the second, and this register is what lets what you
+*ask* shape what gets *captured* next.
+
+**Deduplicate and count** — if the gap is already registered, add the date and increment
+hits rather than appending a second entry. Frequency is the whole point.
+
+Entries under `## Closed` do **not** count as registered: a closed gap that gets asked
+again re-registers as a fresh entry (note the prior closure and its `_raw` file in the
+new entry). Recurrence after closure is the signal that the research or its ingestion
+didn't hold — do not silently increment the closed line.
+
+```markdown
+### <Gap, as a topic>
+- **Hits:** <N> — <dates>
+- **Asked as:** "<most recent query, verbatim>"
+- **Scattered across:** <notes that touch it, and what each contributes>
+- **Already named in:** <existing Open Question that anticipates it, or "not named">
+- **Named source, unread:** <source the vault cites but never ingested, if any>
+```
+
+`Already named in` does real work: a gap the vault *predicted* and a user *hit* is the
+highest-value ingest target available, and neither signal produces that alone.
+
+Auto-append is fine here, unlike the connection pass's propose-never-apply rule. That
+pass edits *notes*, where a wrong link degrades the graph invisibly and passes every
+structural check. A wrong line in a report file costs nothing and gets fixed on sight.
+
+---
+
+## When the vault is not the answer
+
+If the vault holds little or nothing and you can answer from general knowledge, do — but
+report the gap first, then answer separately under **Priors**. The user asked what the
+vault says. Blending the two is how a from-memory answer gets cited back later as
+something the vault holds.
