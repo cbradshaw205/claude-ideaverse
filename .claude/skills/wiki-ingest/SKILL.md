@@ -43,7 +43,59 @@ processed, do file one, report, and ask; they can approve repeatedly.
 
 ---
 
-## Phase 0 — Preconditions
+## Phase 0 — Claim the ingest lock
+
+**Before listing `_raw`, before reading anything.** An unattended drain
+(`ingest-drain.sh`) processes this same queue on a timer, so an ingest you start
+by hand can collide with one already running. Claim the mutex first:
+
+```bash
+bash .claude/scripts/ingest-lock.sh acquire --holder session
+```
+
+| Exit | Meaning | Do |
+| --- | --- | --- |
+| `0`, `token=<id>` | Yours. Keep the token — release needs it | Continue to Phase 0.5 |
+| `0`, `token=inherited` | You *are* a drain run; the parent holds it | Continue. Release is a no-op |
+| `3` | Another ingest is mid-flight | **Stop.** Report the holder and its file verbatim, do not ingest, and offer to retry once it finishes |
+
+Then, once you have picked a file in Phase 1, name it on the lock so anyone
+looking at `--status` sees what is in progress:
+`bash .claude/scripts/ingest-lock.sh retarget <token> "<filename>"`.
+
+Selecting before locking is the bug this prevents: two runs read the same queue,
+both take the top file, and the second one writes notes from a source the first
+already archived. Locking first also protects what a per-file lock would miss —
+both runs edit the same MOCs and `wiki/tags.md`, and both stage and commit.
+
+**Keep it fresh if the ingest runs long.** The lock self-reclaims after 30 idle
+minutes, on the assumption that a session silent that long has died. A genuinely
+slow ingest — a chunked source, a dozen notes — can cross that line and get its
+lock taken mid-write. Run `bash .claude/scripts/ingest-lock.sh refresh <token>`
+at the Phase 4 and Phase 8 boundaries when the file is large.
+
+**Release on every exit path**, not just the happy one:
+
+```bash
+bash .claude/scripts/ingest-lock.sh release <token>
+```
+
+- After Phase 9's report — the ingest is done, and the Cadence stop is a wait for
+  a human, which is exactly when the drain should be free to take the next file.
+- Before **any** pause to ask the user something (triage hits client names,
+  a format you cannot read, an ambiguous split). Re-acquire when they answer —
+  and re-check that your file is still in `_raw` before resuming, since a drain
+  tick may have taken it while you waited.
+- If you abandon the ingest for any reason. A lock held by a dead session blocks
+  the drain for 30 minutes before it self-reclaims.
+
+Never `--force` a release to get past a held lock — that flag is for a human who
+has confirmed the holding run is dead. If you lose your own token, say so and
+leave it: `ingest-lock.sh status` shows the holder, and the lock frees itself.
+`bash .claude/scripts/ingest-drain.sh --status` shows the queue, the lock, and
+recent unattended runs together, which is the fastest way to see what happened.
+
+## Phase 0.5 — Preconditions
 
 Check at the start of an ingest run. Skip if already confirmed earlier in this
 session — but a fresh session cannot know that, so a new session always checks.
@@ -72,7 +124,7 @@ List `_raw` and pick one file. Before reading it in full, classify it:
 | Too large for one Read | Chunk, and extract topics across **all** chunks before writing anything |
 | Structured records (a CSV of leads) | Not note material — ask |
 | Client names, contract terms, credentials | **Stop and ask** before fanning any of it into the wiki |
-| Source URL already in existing frontmatter | Possible re-ingest — check before extracting |
+| Source URL already in existing frontmatter | Possible re-ingest — check before extracting: `python .claude/scripts/obsidian_mcp.py query '{"in": ["<url>", {"var": "content"}]}'` sweeps frontmatter and body in one call (exit 7 → grep the URL across `wiki/` and `_archived/`) |
 | Nothing worth extracting (receipt, logistics, bare URL) | Archive without notes, and **say so explicitly** |
 | Vendor blog, marketing content, analyst piece with a sponsor | Normal path, but separate the **transferable claim** from the **sales conclusion** — see below |
 
@@ -121,9 +173,13 @@ Ask explicitly: **does this topic bear on another domain?** Record a link when a
 note elsewhere would change how someone acts on this one. The valuable links are
 the non-obvious ones.
 
-**Search per candidate.** Grep the term *and plausible synonyms* across `wiki/`.
-A term appearing in three notes with no file of its own is a signal to create it,
-not evidence of a duplicate.
+**Search per candidate.** Search the term *and plausible synonyms* across `wiki/` —
+prefer the ranked form (`python .claude/scripts/obsidian_mcp.py search "<term>"
+--files-only`; contract in `.claude/references/obsidian-mcp-cli.md`), which orders
+candidates by relevance and sees through filename/alias mismatches; on exit 7 grep
+as before. Either way read what you find before classifying — ranked hits are
+discovery, not evidence. A term appearing in three notes with no file of its own is
+a signal to create it, not evidence of a duplicate.
 
 **Classify each candidate:**
 
@@ -193,6 +249,12 @@ The most-skipped phase. Skipping it produces orphans that pass every automated c
 - **Update the domain MOC(s)** with each new note and a one-line hook.
 - **Add any cross-domain bridge** to the MOC `## Domain notes` sections, so future ingests inherit it.
 - **Update `wiki/tags.md`** only if a new tag was genuinely justified.
+- **Verify integration landed** — Obsidian indexes external writes in under a
+  second, so each new note's inbound links are immediately queryable:
+  `python .claude/scripts/obsidian_mcp.py query --links-to "wiki/<path>"` must
+  return the MOC and every note whose Related you edited. Empty output means the
+  integration step above was skipped or a link is malformed — fix it now, not at
+  lint time. (Exit 7 → skip; vault-check's dead-link pass still gates.)
 
 ## Phase 6 — Provenance and archive
 
@@ -203,7 +265,7 @@ Provenance must resolve both ways: `derived-from` answers "where did this note c
 from", the manifest answers "what did this file become". Neither alone survives a
 question asked from the other end.
 
-## Phase 7 — Verify and report
+## Phase 7 — Verify
 
 Run `bash .claude/scripts/vault-check.sh` — wikilink integrity, MOC coverage, tag
 registry compliance, provenance completeness.
@@ -219,6 +281,61 @@ Green means links resolve and tags are registered. It says nothing about whether
 summary is accurate or a topic split was sound. Report it accordingly rather than
 letting "vault clean" imply the notes are good.
 
+## Phase 8 — Commit
+
+One ingest is one commit. Committing here — not at the end of a batch — means each
+file's extraction is an isolated, revertable unit, which is what makes the Cadence
+stop useful: the user can reject file one's judgment without unpicking file four's.
+
+**Gate on the check.** Commit only if `vault-check.sh` exited 0. A failing check
+means links are dangling or provenance is incomplete; fix it and re-run, or report
+the failure and stop. Never commit a red vault.
+
+**Stage the paths this ingest touched, explicitly** — every new note, every existing
+note whose `## Related` you edited, the MOC(s), and `wiki/tags.md` if a tag was
+registered. Do not use `git add -A` or `git add .`: the working tree routinely holds
+unrelated edits, and sweeping them into an ingest commit misattributes work the user
+never asked to be committed. If `git status` shows modified files you did not touch,
+leave them alone and say so in the report.
+
+**Commit with the same pathspec, not a bare `git commit`.** The index is shared
+state, and the ingest lock does not cover it — the user, or a session running in
+another window, can have things staged before you start. A bare `git commit` takes
+everything in the index, so an ingest commit quietly carries someone else's staged
+deletion. Name the paths on the commit itself:
+
+```bash
+git commit -m "$MSG" -- "wiki/<Domain>/<Note>.md" "wiki/<Domain>/<Domain> MOC.md"
+```
+
+`_raw/` and `_archived/` are gitignored, so neither the source move nor the manifest
+appears in the commit. That is intended — `derived-from` points at a local working-tree
+file. It also means an **archive-without-notes** triage outcome leaves nothing to
+stage: skip the commit entirely rather than forcing an empty one, and say so.
+
+Message format — subject names the source and the yield, body carries the judgment
+calls worth reading in a `git log`:
+
+```
+Ingest: <raw filename> → <N> notes
+
+<One or two lines: what was extracted, what was enriched instead of created,
+any credibility caveat that would matter to someone reading these notes later.>
+
+Co-Authored-By: Claude Opus 5 (1M context) <noreply@anthropic.com>
+```
+
+Do not push. Publishing to the public repo is `sync-public.sh`'s job and a separate
+decision.
+
+## Phase 9 — Report and release
+
+Release the lock (`ingest-lock.sh release <token>`) **before** the report, not
+after. The report ends in a question, and the Cadence stop that follows it is an
+open-ended wait for a human — holding the mutex through it would keep the drain
+standing off the rest of the queue for as long as the user takes to answer. If
+they say "yes, next one", re-acquire and start again at Phase 0.
+
 ### Report format
 
 ```
@@ -229,6 +346,8 @@ letting "vault clean" imply the notes are good.
 | <note> | <research/general> | <one line> |
 
 **N existing notes edited:** <list>
+
+**Committed:** <short sha> <subject>  — or: not committed, <why>.
 
 <Judgment calls worth surfacing — topic splits, rejected candidates,
 credibility caveats, anything the user should be able to veto.>

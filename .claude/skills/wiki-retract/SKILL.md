@@ -45,8 +45,23 @@ source is bad" and "this one claim is bad," ask — the blast radius differs by 
 order of magnitude, and tracing the wrong scope wastes the expensive phase.
 
 ### 2. Propose (read-only)
+First, generate the link-graph snapshot the tracer traces from (requires Obsidian
+running; contract in `.claude/references/obsidian-mcp-cli.md`):
+
+```bash
+python .claude/scripts/obsidian_mcp.py graph > <scratchpad>/link-graph.jsonl
+```
+
+One line per note: `links`, `backlinks`, `aliases`, `derivedFrom`, `tags` — from
+Obsidian's own resolver, so it includes **alias-mediated links that grep cannot
+see** (this vault defines 274 aliases). On **exit code 7** (Obsidian not running)
+skip the snapshot and tell the tracer to use its grep fallback; the proposal must
+then carry a caveat that alias-mediated links were traced by pattern, not by
+resolver.
+
 Spawn the `retraction-tracer` agent (`.claude/agents/retraction-tracer.md`) with:
-the target, the user's stated reason, and any scope limits from step 1. (Agent
+the target, the user's stated reason, any scope limits from step 1, and the
+snapshot path (or "no snapshot — grep fallback"). (Agent
 types register at session start. If `retraction-tracer` is not yet available, a
 `general-purpose` agent instructed to read and follow the definition works — but
 note that fallback enforces read-only by instruction rather than tool scoping,
@@ -57,6 +72,14 @@ surviving corroborated claims, MOC/index changes, re-ingestion protection, and a
 "uncertain — needs a human call" section.
 
 Save the proposal verbatim to `.claude/reports/retraction-proposals/<date>-<target-slug>.md`.
+
+**Then run the residual sweep before presenting.** Tracer claim-propagation has
+single-run variance (verified 2026-08-12: two independent tracers on the same
+target each missed residual-vocabulary edits the other caught). Grep the source's
+distinctive vocabulary — the proposal's section 5 lists it — across `wiki/`, and
+check every hit against the proposal's edit list. Unaddressed hits go back to the
+tracer for classification (edit vs legitimately-surviving), or into the proposal
+as explicitly flagged additions — never silently into the apply.
 
 ### 3. Approval gate
 Present the proposal — the summary and blast radius up front, the uncertain items
@@ -93,6 +116,7 @@ In this order, so the graph never passes through a state worse than necessary:
 **Declined by user:** <items, or none>
 **Reopened:** <Open Questions whose answers rested on the source, or none>
 **Verification:** vault-check <clean/FAIL> · lint <advisories relevant to the retraction>
+**Trace path:** <mcp graph snapshot | grep fallback — Obsidian was not running>
 **Log:** .claude/reports/retractions.md · proposal archived at <path>
 
 <Anything noticed during apply that was out of scope — as follow-ups, not actions taken.>

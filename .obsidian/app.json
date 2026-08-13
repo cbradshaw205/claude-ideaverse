@@ -6,7 +6,9 @@
     "templates/",
     "_raw/",
     "_archived/",
-    "_attachments/"
+    "_attachments/",
+    "obsidian-search-tool/",
+    "README"
   ],
   "alwaysUpdateLinks": true
 }

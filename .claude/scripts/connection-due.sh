@@ -14,6 +14,11 @@
 # material that was already integrated when the cadence began.
 
 set -uo pipefail
+
+# Drain runs have one job and no human to run a connection pass for. Announcing
+# one there only competes with the ingest the session was started to perform.
+[ -n "${CAG_DRAIN_RUN:-}" ] && exit 0
+
 VAULT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 STATE="$VAULT/.claude/.connection-state"
 

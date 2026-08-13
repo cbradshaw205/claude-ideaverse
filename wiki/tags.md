@@ -2,7 +2,7 @@
 title: "Tag Registry"
 aliases: ["tags", "Tag Vocabulary", "Controlled Vocabulary"]
 date-created: 2026-08-11
-tags: [meta, reference, 2026]
+tags: [meta, reference, year/2026]
 type: registry
 ---
 
@@ -51,7 +51,9 @@ What kind of note it is. Zero or one per note.
 ## Time and context
 | Tag | Use for |
 | --- | --- |
-| `2026` | Year captured. Applied to every note |
+| `year/2026` | Year captured. Applied to every note |
+
+Year tags are nested under `year/` because **Obsidian rejects any tag made only of digits** — `#2026` is not a valid tag, and one invalid entry breaks the rendering of the entire `tags` property on that note, not just its own. Any future purely-numeric tag needs the same treatment.
 
 ## Retired tags
 Tags consolidated away. Do not reintroduce; use the replacement. This table is

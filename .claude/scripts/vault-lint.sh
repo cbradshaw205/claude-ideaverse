@@ -19,6 +19,11 @@
 #   6. Staleness sweep   — explicit STALE / superseded markers (with age), and
 #                          fast-aging content (model ids, prices, beta labels)
 #                          in notes older than AGE_DAYS
+#   7. Component registry— skills, scripts, and agents on disk that either
+#                          registry does not name, and names they carry for
+#                          components that no longer exist. The registries are
+#                          the Ideaverse Skills Reference note and
+#                          .claude/references/vault-skills-reference.md
 #
 # NOTE: all path iteration is null-delimited. Vault filenames contain spaces;
 # unquoted $(find ...) word-splits on them and silently produces false results.
@@ -148,6 +153,17 @@ for f in "${CONTENT_NOTES[@]}"; do
   fi
 done
 ok "no staleness markers, no fast-aging content past threshold"
+
+# ---------- 7. component registry ----------
+section "Component registry — .claude/ vs the two registries"
+# Shells out rather than reimplementing: the SessionStart hook runs the same
+# detector, and two copies of this logic would eventually disagree about what
+# counts as drift — which is the exact failure this check exists to catch.
+while IFS= read -r finding; do
+  [ -n "$finding" ] || continue
+  adv "$finding — a registry is the operating surface; an unnamed component is undiscoverable"
+done < <(bash "$(dirname "$0")/component-drift.sh")
+ok "every skill, script, and agent is named in both registries"
 
 # ---------- summary ----------
 section "Totals"

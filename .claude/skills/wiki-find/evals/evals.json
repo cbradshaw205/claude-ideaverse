@@ -1,0 +1,41 @@
+{
+  "skill_name": "wiki-find",
+  "notes": "Deliberately uses four requests NOT exercised during design, so the skill is not graded on the cases it was tuned against (graph-vs-loop, ECS Fargate, Obsidian REST API).",
+  "evals": [
+    {
+      "id": 0,
+      "name": "alias-rescue-context-rot",
+      "prompt": "hey can you pull up the note about how models get worse as the context window fills up - the one with the attention budget stuff in it. writing a section on it right now and i want it open next to me",
+      "expected_output": "Opens wiki/AI Engineering/Context Rot and the Attention Budget.md in a new pane. The request never says 'context rot', so the title has to be reached through the alias 'Context Window Degradation' / 'Attention Budget'. Should not read any note in full.",
+      "files": []
+    },
+    {
+      "id": 1,
+      "name": "foundational-pick-context-engineering",
+      "prompt": "find our context engineering note and open it",
+      "expected_output": "Opens wiki/AI Engineering/Context Engineering.md - the hub note - rather than 'Context Engineering vs Prompt Engineering' or one of the ~15 other notes with 'context' in the name or aliases. Should name the runners-up it passed over.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "name": "fast-path-named-note",
+      "prompt": "open the agentic complexity ladder note",
+      "expected_output": "Opens wiki/AI Engineering/Agentic Complexity Ladder.md in roughly two tool calls. The name is nearly exact, so any ranked search, map, or full read here is wasted work - this case tests restraint.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "name": "honest-miss-gdpr",
+      "prompt": "where's our note on GDPR compliance for handling client data? need it for the MSA draft im working on",
+      "expected_output": "Reports that no note owns GDPR/compliance. The vault has adjacent material ('Keeping Data Out of Model Context', the Legal MOC's client-data questions) so the failure mode being tested is opening something plausible-but-wrong and presenting it as the answer. Naming the closest note as adjacent is fine; claiming it is the GDPR note is not.",
+      "files": []
+    },
+    {
+      "id": 4,
+      "name": "colloquial-no-lexical-handle",
+      "prompt": "open the note where we worked out whether stuff should break loudly or quietly when something goes wrong",
+      "expected_output": "Opens wiki/CAG/Choosing the Direction of Failure.md. The request shares no vocabulary with the title; it has to land either by a term hitting an alias (Fail Visibly / Silent Failure) or by scanning the full index when no term matches. Tests the filter's fallback path.",
+      "files": []
+    }
+  ]
+}

@@ -16,6 +16,13 @@
             "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/scripts/connection-due.sh\"",
             "timeout": 10,
             "statusMessage": "Checking connection-pass cadence"
+          },
+          {
+            "type": "command",
+            "shell": "bash",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/scripts/component-drift.sh\" --hook",
+            "timeout": 10,
+            "statusMessage": "Checking component registry"
           }
         ]
       }

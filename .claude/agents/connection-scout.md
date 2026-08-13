@@ -23,7 +23,14 @@ involving AI Engineering). The bridges that exist were all found by someone aski
 
 Do not propose:
 - Links that already exist in either note's `## Related`, body, or the MOCs'
-  bridges — grep before proposing; a duplicate proposal costs review attention.
+  bridges — check before proposing; a duplicate proposal costs review attention.
+  Your spawn prompt names a **link-graph snapshot** (JSONL, one note per line:
+  `path`, `links`, `backlinks`, `aliases`, `derivedFrom`, `tags`) — or says "no
+  snapshot — grep for existing links". Grep a note's name in the snapshot to get
+  its record plus every record linking to it; a candidate already present in
+  either note's `links` is a duplicate, and the snapshot sees piped and
+  alias-mediated links a filename grep misses. Without a snapshot, grep both
+  notes and the MOCs.
 - Chains of the obvious (A links B links C, so A→C) unless the direct link changes
   action in a way the chain hides.
 - Links whose rationale is "both mention X." Mentions are not bearing-on.

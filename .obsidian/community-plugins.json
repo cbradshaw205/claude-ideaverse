@@ -1,3 +1,5 @@
 [
-  "templater-obsidian"
+  "templater-obsidian",
+  "obsidian-local-rest-api",
+  "dataview"
 ]

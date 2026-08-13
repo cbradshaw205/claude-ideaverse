@@ -4,8 +4,8 @@ description: >-
   Answer a question from the CAG vault's `wiki/` notes, returning a grounded answer
   plus the evidence it stands on. Use this whenever the user asks what the vault,
   wiki, notes, or "we" know or say about a topic — "what do we know about X",
-  "does the vault have anything on Y", "look this up", "search my notes",
-  "what did I capture about Z", "remind me what we decided about..." — and equally
+  "does the vault have anything on Y", "what did I capture about Z",
+  "remind me what we decided about..." — and equally
   when they ask a substantive question in a domain the vault covers (AI engineering,
   agentic systems, context engineering, business planning, startups, legal entity
   form, liability, finance, tax) without naming the vault at all. Reach for it
@@ -15,6 +15,12 @@ description: >-
   vault has material on, or asks what the vault is missing on a subject.
   Do NOT use it to process `_raw` or create notes — that is `wiki-ingest` — or to
   hunt for new links between existing notes, which is the connection pass.
+  Do NOT use it when the user wants to *reach* a note rather than learn what it says
+  — "find the note on X", "open our note about Y", "where is the note where we
+  discuss Z", "pull up the Fargate note" — that is `wiki-find`, which opens one note
+  in Obsidian without reading it. The verb decides: what/how/does/remind me are
+  questions and belong here; find/open/where/show me/take me to are navigation and
+  belong to `wiki-find`.
 ---
 
 # Wiki Query
@@ -72,6 +78,16 @@ never a position, or on your own priors wearing the vault's voice.
 
 Read the map, read the notes, follow the links, then verify. In practice:
 
+**Search surface.** Prefer the MCP CLI (`python .claude/scripts/obsidian_mcp.py`,
+contract in `.claude/references/obsidian-mcp-cli.md`) over raw grep where the two
+overlap: `search` returns ranked hits, `query --tag/--links-to` reads the graph's
+own metadata, and `tags` lists the vault's controlled vocabulary with counts. On
+**exit code 7** (Obsidian not running) every use below falls back to the grep
+form as written — and the report's Flags line says `mcp-offline`. Either way,
+nothing below about *discipline* changes: candidates still get read in full, the
+ceiling still holds, and ranked results are still your judgment's input, not its
+replacement.
+
 **Start with the MOCs — they beat grep.** Cluster headings and one-line hooks are the
 vault's own vocabulary for its own contents, which is exactly what a question needs.
 Read the topically relevant MOC(s) **in full**; from every other MOC read
@@ -87,16 +103,23 @@ novel cross-domain links are the connection pass's job, not this skill's.)
 onto the vault's. Doing it silently is how a confident wrong answer gets through: asked
 how to stop an agent "losing track of things," a grep on those words returns one
 plausible, wrong note, while the real answer lives under "context" and "compaction."
+The `tags` command is the vault's vocabulary in one screen — consult it when the
+mapping isn't obvious.
 
 **Read candidate notes in full**, never from a hook or a grep excerpt — hooks exist to
 help you decide whether to read.
 
 **Follow `## Related` one hop.** It is hand-maintained and carries the vault's own
 judgment about what bears on what. A large share of any good answer arrives here rather
-than through search.
+than through search. Related is outbound-only, so also check the **inbound** hop —
+`query --links-to "<note path>"` — for each note the answer leans on: a note whose
+Related points *at* your evidence bears on it just as much, and reciprocity gaps are
+real in this graph. (Fallback: grep the note's name and aliases across `wiki/`.)
 
-**Grep last, to verify rather than discover** — the question is "what did I miss?" Any
-file that comes back unread is read now or consciously excluded.
+**Verify last, rather than discover** — the question is "what did I miss?" Run both
+the grep on the query's core terms and a ranked `search`; the ranked form catches
+multi-word co-occurrence a single grep misses. Any file that comes back unread is
+read now or consciously excluded.
 
 **When testing whether the vault covers something, run a paired grep:** broad concept
 terms (*does it discuss this?*) against narrow practice terms — method and procedure
@@ -107,7 +130,8 @@ it looks identical to one that covers it properly under any single search.
 **Write shell carefully.** Vault filenames contain spaces; unquoted `$(find ...)`
 word-splits and fails *silently*, producing confident wrong answers rather than errors.
 Quote every path, use `find -print0` with `while IFS= read -r -d ''`, and watch for
-substring false positives — `LoRA` matches inside "exp**lora**tion."
+substring false positives — `LoRA` matches inside "exp**lora**tion." (The MCP CLI
+sidesteps the quoting hazards entirely — one more reason it is the preferred surface.)
 
 ### When to stop
 
@@ -153,7 +177,7 @@ develop this, or do several merely mention it?**
 
 **Read:** <notes, in traversal order>
 **Confidence:** <N notes> · strongest source: <name> (<credibility in a few words>)
-**Flags:** <staleness · live disagreement · weak source · partial retrieval · none>
+**Flags:** <staleness · live disagreement · weak source · partial retrieval · mcp-offline · none>
 **Gaps:** <implied but missing — or none>
 **Priors:** <anything not from the vault, marked — or none>
 ```
@@ -169,6 +193,13 @@ weak and *what* about it — a credibility rating with no consequence attached i
 
 On a **type 3** result, append to `.claude/reports/query-gaps.md` (create if absent).
 Types 1 and 2 write nothing — a query that finds its answer should be silent.
+
+**Exception — queries invoked by another skill write nothing at all.** `wiki-research`
+runs this skill as its first step to learn what the vault already holds. That is not
+a user asking a question, and recording it would have research manufacturing the
+demand signal it then closes. The register counts *demand*, and it has already been
+reset once because non-demand entries polluted it. When you are invoked by another
+skill rather than by a user, use the report and skip this section entirely.
 
 A query gap differs from an Open Question in a way that makes it worth storing. Open
 Questions are **supply-side**: authored during ingest, from the source's perspective. A

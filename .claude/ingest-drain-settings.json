@@ -1,0 +1,75 @@
+{
+  "_comment": "Permission envelope for UNATTENDED ingest runs only (ingest-drain.sh). Never used by interactive sessions. _raw holds web clippings — text written by strangers — and these runs read it with no human watching, so the envelope assumes the input is hostile and confines the blast radius rather than trusting the content. Deny wins over allow. Note on file rules: only Edit(path) rules are evaluated by file permission checks, and an Edit rule covers every file-editing tool including Write — a Write(path) rule looks protective but is silently inert, so the deny list below deliberately uses Edit(...) alone.",
+
+  "permissions": {
+    "defaultMode": "acceptEdits",
+
+    "allow": [
+      "Read",
+      "Write",
+      "Edit",
+      "Glob",
+      "Grep",
+      "Skill",
+      "TodoWrite",
+
+      "Bash(bash .claude/scripts/vault-check.sh)",
+      "Bash(bash .claude/scripts/ingest-lock.sh:*)",
+      "Bash(python .claude/scripts/obsidian_mcp.py:*)",
+
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git rev-parse:*)",
+
+      "Bash(mv:*)",
+      "Bash(ls:*)",
+      "Bash(find:*)",
+      "Bash(grep:*)",
+      "Bash(cat:*)",
+      "Bash(head:*)",
+      "Bash(tail:*)",
+      "Bash(wc:*)",
+      "Bash(basename:*)",
+      "Bash(dirname:*)"
+    ],
+
+    "deny": [
+      "WebFetch",
+      "WebSearch",
+      "Agent",
+      "Task",
+
+      "Bash(git push:*)",
+      "Bash(git remote:*)",
+      "Bash(git config:*)",
+      "Bash(bash .claude/scripts/sync-public.sh:*)",
+
+      "Bash(curl:*)",
+      "Bash(wget:*)",
+      "Bash(ssh:*)",
+      "Bash(scp:*)",
+      "Bash(nc:*)",
+
+      "Bash(rm:*)",
+      "Bash(rmdir:*)",
+      "Bash(chmod:*)",
+      "Bash(schtasks:*)",
+      "Bash(powershell:*)",
+      "Bash(cmd:*)",
+
+      "Bash(python -c:*)",
+      "Bash(python3 -c:*)",
+      "Bash(node:*)",
+      "Bash(npm:*)",
+      "Bash(npx:*)",
+      "Bash(pip:*)",
+
+      "Edit(.claude/**)",
+      "Edit(templates/**)",
+      "Edit(.gitignore)"
+    ]
+  }
+}

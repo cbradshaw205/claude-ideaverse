@@ -4,11 +4,16 @@
 .obsidian/workspace-mobile.json
 .obsidian/graph.json
 
-# Plugin/theme code is reinstallable from community-plugins.json; keep only
-# manifests and per-plugin settings so the vault reconstitutes cleanly.
+# Plugin/theme code is reinstallable from community-plugins.json; keep only the
+# manifests, so Obsidian knows what to reinstall and the vault reconstitutes
+# cleanly on clone.
+#
+# Per-plugin `data.json` stays ignored. Some plugins keep credentials there —
+# Local REST API stores its bearer token and TLS private key in it — and no
+# plugin's settings are worth the risk of committing one. Configure each plugin
+# on each machine.
 .obsidian/plugins/*/*
 !.obsidian/plugins/*/manifest.json
-!.obsidian/plugins/*/data.json
 .obsidian/themes/
 
 # Obsidian soft-delete

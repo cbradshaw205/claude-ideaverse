@@ -34,7 +34,15 @@ welcome *after* the report, clearly separated, never instead of it.
    The fast-aging threshold defaults to 90 days; override with
    `AGE_DAYS=<n> bash .claude/scripts/vault-lint.sh` if the user asks for a stricter
    or looser sweep.
-3. Report in the format below.
+3. Run the index cross-check: `python .claude/scripts/vault-lint-index.py`
+   (Obsidian's live resolver vs the filesystem — inventory, link, and
+   unresolved-link divergence; always exit 0). This is the one check that needs
+   Obsidian running; when it isn't, the script prints `SKIPPED` — report that
+   line verbatim as its own category, not as a pass. Divergence findings mean
+   the two views of the graph disagree; which side is wrong is a judgment for
+   *after* the report. The filesystem scripts in steps 1–2 remain authoritative
+   for blocking decisions either way.
+4. Report in the format below.
 
 ## Report format
 

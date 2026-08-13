@@ -35,21 +35,43 @@ manual edit (with `vault-check.sh` after), not this skill's job.
 ## Procedure
 
 1. **Scope the focus set.** Read `.claude/.connection-state` and the proposals
-   report. The focus set is the notes ingested since the last pass (their
-   `date-created`, or the ingestion manifests of newly archived sources) plus any
-   notes those touched. On a first/bootstrap pass, the focus set is the whole
-   vault — say so, and expect it to cost accordingly.
-2. **Scout.** Spawn one `connection-scout` agent (`.claude/agents/connection-scout.md`)
-   with the focus set and the vault root. It reads all MOCs plus the focus notes
-   in full and returns PROPOSAL blocks plus a summary of candidates considered
-   and dropped. (One agent, not a fan-out — escalate to parallel scouts only if
-   vault growth makes a single pass's reading list unmanageable, per the
-   complexity ladder. If the agent type isn't registered this session, use the
-   general-purpose fallback: read-the-definition plus the model override.)
+   report. The focus set is the notes ingested since the last pass plus any notes
+   those touched. Discover it with one query (contract in
+   `.claude/references/obsidian-mcp-cli.md`):
+
+   ```bash
+   python .claude/scripts/obsidian_mcp.py query --folder wiki \
+       '{">=": [{"var": "frontmatter.date-created"}, "<last_pass date>"]}'
+   ```
+
+   then expand with those notes' `links`/`backlinks` from the graph snapshot
+   (next step). On **exit code 7** (Obsidian not running) fall back to grepping
+   `date-created:` frontmatter and the ingestion manifests of newly archived
+   sources. On a first/bootstrap pass, the focus set is the whole vault — say
+   so, and expect it to cost accordingly.
+2. **Scout.** Generate the link-graph snapshot the scout checks candidates
+   against:
+
+   ```bash
+   python .claude/scripts/obsidian_mcp.py graph --prefix wiki/ > <scratchpad>/link-graph.jsonl
+   ```
+
+   (Exit 7 → no snapshot; the scout greps instead, and this pass's proposals
+   should say so.) Spawn one `connection-scout` agent
+   (`.claude/agents/connection-scout.md`) with the focus set, the vault root, and
+   the snapshot path (or "no snapshot — grep for existing links"). It reads all
+   MOCs plus the focus notes in full and returns PROPOSAL blocks plus a summary
+   of candidates considered and dropped. (One agent, not a fan-out — escalate to
+   parallel scouts only if vault growth makes a single pass's reading list
+   unmanageable, per the complexity ladder. If the agent type isn't registered
+   this session, use the general-purpose fallback: read-the-definition plus the
+   model override.)
 3. **Filter as the second gate.** Verify each proposal against the report history
-   and against the actual notes (grep the Related sections — the scout can miss an
-   existing link). Drop anything failing the action bar. You are the reviewer's
-   first line of defense, not a relay.
+   and against the graph: a proposed link already in the from-note's `links` in
+   the snapshot is a duplicate — this catches piped and alias-mediated links a
+   grep misses (without a snapshot, grep the Related sections and body). Drop
+   anything failing the action bar. You are the reviewer's first line of defense,
+   not a relay.
 4. **Append to the report** under a dated pass heading, using the entry format
    below. Include the scout's dropped-candidates summary — it documents where the
    bar sat.

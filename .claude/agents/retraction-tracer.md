@@ -20,20 +20,38 @@ while its claims live on elsewhere is a failed retraction — the claims are now
 
 ## Tracing method
 
-Work outward from the target, and read every candidate file in full — a grep hit
-tells you where to look, not what to conclude:
+Your spawn prompt names a **link-graph snapshot** (JSONL, one note per line:
+`path`, `links`, `backlinks`, `aliases`, `derivedFrom`, `tags`) — or says "no
+snapshot — grep fallback". The snapshot comes from Obsidian's own link resolver,
+so its `backlinks` include links made through a note's **aliases**, which a grep
+for the filename cannot see. Slice it with Grep rather than reading it whole:
+a note's name greps to its own record *plus* every record whose `links` mention
+it; `"derivedFrom": "[[<source>]]"` greps to every note derived from a source in
+one pass.
 
-1. **The target itself** — the note(s) derived from the bad source (`derived-from`
-   frontmatter), or the specific claims if the target is one source inside a
-   multi-source note or compiled research file.
-2. **Inbound links** — grep `[[<note name>]]` and `[[<note name>|` across `wiki/`;
-   every hit is a line that may assert something the retraction invalidates.
+Either way the snapshot is discovery, not evidence: work outward from the
+target, and read every candidate file in full — a snapshot entry or grep hit
+tells you where to look, not what to conclude.
+
+1. **The target itself** — the note(s) derived from the bad source: grep the
+   snapshot's `derivedFrom` for the source (fallback: grep `derived-from:`
+   frontmatter across `wiki/`), or the specific claims if the target is one
+   source inside a multi-source note or compiled research file. Every sibling
+   note this finds shares the source — remember them for the corroboration
+   judgment below.
+2. **Inbound links** — the target's `backlinks` in the snapshot; every linking
+   line may assert something the retraction invalidates. Fallback: grep
+   `[[<note name>]]` and `[[<note name>|` across `wiki/` — **and repeat for
+   every alias in the target's frontmatter `aliases` list**, since a
+   `[[<alias>]]` link resolves to the target without containing its name. State
+   in the proposal that alias links were traced by pattern, not resolver.
 3. **MOC surface** — the note's index row and hook; every mention in `## Domain
    notes` and cross-domain bridges; Open Questions it answered (an answer resting
    on a retracted source reopens).
 4. **Claim propagation** — search for the source's distinctive vocabulary, named
    statistics, and quoted phrases in files that do NOT link the note. Claims travel
-   without links; this is where contamination hides.
+   without links; this is where contamination hides. The snapshot cannot help
+   here — this step is grep regardless.
 5. **Provenance ledger** — the archived source file's manifest, and any research
    files or reports citing it.
 
@@ -57,6 +75,7 @@ sources stand.
 ```
 # RETRACTION PROPOSAL — <target>
 **Reason:** <as given to you>
+**Trace method:** <mcp graph snapshot | grep fallback — alias links traced by pattern>
 **Blast radius:** <N> notes to archive · <M> files to edit · <K> claims surviving via corroboration
 
 ## 1. Archive moves (reversible)

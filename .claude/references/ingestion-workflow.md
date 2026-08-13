@@ -6,7 +6,21 @@ Reference specification for ingesting files from `_raw` into `wiki`. Derived fro
 
 ---
 
-## Phase 0 — Preconditions
+## Phase 0 — Claim the ingest lock
+
+`ingest-drain.sh` runs this same workflow unattended on a scheduled tick, so ingestion has two entry points and no natural serialization between them. `.claude/scripts/ingest-lock.sh` is the mutex both honour: `acquire --holder session` before anything else, `release <token>` on every exit path.
+
+**Why the lock is global rather than per-file.** The loudest collision is two runs on one `_raw` file — duplicate notes, and a source archived out from under the second run. But two runs on *different* files collide almost as badly and much more quietly: both edit the domain MOCs, both may register a tag in `wiki/tags.md`, both rewrite the `## Related` section of notes the other is creating, and both `git add` and commit — so one ingest's commit carries the other's half-written notes. A per-file lock prevents the visible race and leaves the silent ones.
+
+**Why the lock comes before selection.** Reading the queue first and locking second leaves a window where both runs see the same top file. Worse for the drain specifically: its outcome check is "did the file leave `_raw`?", so an interactive session finishing the same file first would be recorded as that tick's success. Locking first makes the queue read stable by construction.
+
+**Deadlock is not the failure mode here — a held lock is.** An interactive session that stops to ask the user something, then sits waiting, holds the mutex for as long as the human takes. So the skill releases before any pause and re-acquires afterwards, and the lock self-reclaims after 30 minutes idle (25 for a drain holder, which sits just above the drain's own 20-minute run timeout). Both numbers exist so a crashed run cannot wedge the queue permanently.
+
+**The drain's child session inherits rather than nests.** The drain holds the lock and then launches a headless session that runs this skill — which would immediately block on its parent. `CAG_DRAIN_RUN=1` is exported for exactly this: `acquire` returns `token=inherited` and `release` becomes a no-op, so the skill runs one uniform sequence and never needs to know which context it is in. The same variable already silences the `_raw` hooks inside drain runs.
+
+---
+
+## Phase 0.5 — Preconditions
 
 Verify once per session, not per file.
 
@@ -133,15 +147,33 @@ The most-skipped phase. Skipping it produces orphans that pass every automated c
 
 ---
 
-## Phase 7 — Verify and report
+## Phase 7 — Verify
 
 **19. Run `bash .claude/scripts/vault-check.sh`.** Checks wikilink integrity, MOC coverage, tag registry compliance, and provenance completeness.
 
 *Consideration:* these checks are scripted rather than ad-hoc because ad-hoc shell checks failed **three times in one session** on the same bug — unquoted `$(find ...)` word-splitting on filenames containing spaces. It fails *silently*, producing confident wrong answers rather than errors. That is exactly the failure mode that lets a real duplicate through.
 
-**20. Report** what was created, what existing notes were **edited**, judgment calls made, and anything flagged for the user.
+---
 
-**21. Stop for confirmation** before the next file.
+## Phase 8 — Commit
+
+**20. Commit the notes this ingest produced** — one ingest, one commit — staging the touched paths explicitly and only if step 19 exited 0.
+
+*Consideration:* the commit boundary is chosen to match the calibration boundary. Cadence already forces a stop after every file so extraction judgment can be corrected; a per-ingest commit makes that correction cheap to act on — rejecting file one's topic split is a revert, not a manual unpicking of four files' worth of interleaved edits. A batch commit would erase exactly the boundary the stop exists to create.
+
+*Consideration:* staging is explicit (never `git add -A`) because the vault is a working repository, not an ingest-only one. The working tree routinely holds unrelated edits — a note being written by hand, a skill under revision — and sweeping them into an ingest commit both misattributes them and destroys the revert property above.
+
+*Consideration:* `_raw/` and `_archived/` are gitignored, so the source move and the manifest never appear in the commit. `derived-from` is a pointer to a local working-tree file by design. The consequence worth knowing: an archive-without-notes triage outcome produces **nothing to stage**, and must skip the commit rather than force an empty one.
+
+*Consideration:* no push. Publishing to the public repo runs through `sync-public.sh`, which applies redactions; a push from inside ingestion would bypass that decision entirely.
+
+---
+
+## Phase 9 — Report
+
+**21. Report** what was created, what existing notes were **edited**, the commit, judgment calls made, and anything flagged for the user.
+
+**22. Stop for confirmation** before the next file.
 
 *Consideration:* the stop exists so extraction quality can be corrected early. It is the only calibration point in the workflow, and it does not scale — see Known Gaps.
 
@@ -158,7 +190,7 @@ Documented deliberately. Defined-but-untested is close to undefined.
 | Relevance-gated MOC reads cause domain islands | **Measured, not theoretical.** See Phase 3 step 5. Mitigated by 5/5b, not solved — the judgment of "relevant" is still the model's |
 | Fragmentation test has no external check | "Will it accumulate?" is a prediction that can always be answered yes |
 | No batch mode | One-file-then-confirm is unworkable at 200 files |
-| Not idempotent | The archive move is the only completion marker. A crash mid-run leaves partial notes and re-running duplicates them |
+| Not idempotent | The archive move is the only completion marker. A crash mid-run leaves partial notes and re-running duplicates them. The Phase 8 commit bounds the damage — a crashed run leaves the notes uncommitted and therefore visible in `git status` — but does not prevent it |
 | `derived-from` is single-valued | Cannot express a note later enriched from a second source. Should become a list |
 | Untested branches | Contradiction handling, archive-without-notes, sensitive content, chunking, format conversion — all specified, none exercised |
 | Append-only | Nothing revisits an existing note when better information arrives |

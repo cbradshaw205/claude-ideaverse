@@ -33,7 +33,9 @@ Tag notes by infering the type of note and selecting the right tags to associate
 | Status       | `#todo`, `#draft`       | Workflow tracking         |
 | Project      | `#project-website`      | Group project notes       |
 | Person       | `#alice`, `#client-bob` | People-related notes      |
-| Time/Context | `#2025`, `#workshop`    | Temporal/context grouping |
+| Time/Context | `#year/2026`, `#workshop` | Temporal/context grouping |
+
+A tag must contain at least one non-digit character — Obsidian rejects `#2026`, and a single invalid tag breaks the rendering of the whole `tags` property on that note. Year tags are therefore nested: `year/2026`, not `2026`.
 
 ## Frontmatter
 All notes must contain yaml frontmatter. Frontmatter can have more or less properties. Infer them from the type of note you create and the content within them.

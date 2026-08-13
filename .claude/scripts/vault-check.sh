@@ -56,16 +56,42 @@ done
 section "Tag registry"
 # Valid tags: backticked cells above the "## Retired tags" heading.
 valid=$(sed '/^## Retired tags/,$d' wiki/tags.md \
-  | grep -oh '^| `[a-z0-9-]*`' | tr -d '|` ' | sort -u)
+  | grep -oh '^| `[a-z0-9/-]*`' | tr -d '|` ' | sort -u)
 # Retired tags: first column below that heading.
 retired=$(sed -n '/^## Retired tags/,$p' wiki/tags.md \
-  | grep -oh '^| `[a-z0-9-]*`' | tr -d '|` ' | sort -u)
-in_use=$(grep -h '^tags:' "${VAULT_NOTES[@]}" \
-  | sed 's/^tags: \[//;s/\]$//' | tr ',' '\n' | sed 's/^ *//;s/ *$//' | sort -u)
+  | grep -oh '^| `[a-z0-9/-]*`' | tr -d '|` ' | sort -u)
+# Tags in use. Both YAML forms count: the inline `tags: [a, b]` the skills write,
+# and the block list Obsidian rewrites frontmatter into when properties are edited
+# in the UI. Only the first frontmatter block of each file is read.
+in_use=$(awk '
+  FNR==1 { fm=0; intags=0 }
+  /^---[[:space:]]*$/ { fm++; intags=0; next }
+  fm!=1 { next }
+  /^tags:[[:space:]]*\[/ {
+    line=$0; sub(/^tags:[[:space:]]*\[/,"",line); sub(/\][[:space:]]*$/,"",line)
+    n=split(line,a,",")
+    for (i=1;i<=n;i++) { gsub(/^[[:space:]]+|[[:space:]]+$/,"",a[i]); if (a[i]!="") print a[i] }
+    intags=0; next
+  }
+  /^tags:[[:space:]]*$/ { intags=1; next }
+  intags {
+    if ($0 ~ /^[[:space:]]*-[[:space:]]*/) {
+      t=$0; sub(/^[[:space:]]*-[[:space:]]*/,"",t)
+      gsub(/^[[:space:]]+|[[:space:]]+$/,"",t); gsub(/^"|"$/,"",t)
+      if (t!="") print t
+      next
+    }
+    intags=0
+  }
+' "${VAULT_NOTES[@]}" | sort -u)
 found=0
 while IFS= read -r t; do
   [ -z "$t" ] && continue
-  if printf '%s\n' "$retired" | grep -qxF "$t"; then
+  if printf '%s\n' "$t" | grep -qx '[0-9]*'; then
+    # Obsidian rejects all-digit tags outright, and one invalid entry breaks the
+    # whole tags property on the note. Nest them instead: year/2026, not 2026.
+    bad "all-digit tag -> $t (Obsidian rejects it; nest it, e.g. year/$t)"; found=1
+  elif printf '%s\n' "$retired" | grep -qxF "$t"; then
     bad "retired tag still in use -> $t"; found=1
   elif ! printf '%s\n' "$valid" | grep -qxF "$t"; then
     bad "unregistered tag -> $t (add to wiki/tags.md or use an existing tag)"; found=1
