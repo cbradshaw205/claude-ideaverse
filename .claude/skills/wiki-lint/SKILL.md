@@ -1,6 +1,12 @@
 ---
 name: wiki-lint
-description: Run a deterministic, read-only health check on the CAG vault. Use for lint, vault health check, audit wiki health, find orphans, find dead links, frontmatter audit, provenance audit, or wiki audit. Reports graph, link, frontmatter, provenance-ledger, empty-section, stale-index, and staleness findings. Do NOT use to repair files, archive notes, or hunt for new links between notes — repairs go through manual edits or retraction, and link discovery is the connection pass.
+description: >-
+  Run a deterministic, read-only health check on the CAG vault, reporting graph, link,
+  frontmatter, provenance-ledger, empty-section, stale-index, and staleness findings.
+  Use for lint, vault health check, wiki audit, audit wiki health, find orphans, find
+  dead links, frontmatter audit, or provenance audit. Do NOT use to repair files or
+  archive notes — repairs are manual edits or `wiki-retract` — or to hunt for new links
+  between notes, which is the connection pass (`wiki-connect`).
 allowed-tools: [Bash, Read, Grep, Glob]
 ---
 
@@ -34,11 +40,11 @@ welcome *after* the report, clearly separated, never instead of it.
    The fast-aging threshold defaults to 90 days; override with
    `AGE_DAYS=<n> bash .claude/scripts/vault-lint.sh` if the user asks for a stricter
    or looser sweep.
-3. Run the index cross-check: `python .claude/scripts/vault-lint-index.py`
+3. Run the index cross-check: `python .claude/ideaverse-cli/cli.py index check --advisory`
    (Obsidian's live resolver vs the filesystem — inventory, link, and
-   unresolved-link divergence; always exit 0). This is the one check that needs
-   Obsidian running; when it isn't, the script prints `SKIPPED` — report that
-   line verbatim as its own category, not as a pass. Divergence findings mean
+   unresolved-link divergence; `--advisory` always exits 0). This is the one check
+   that needs Obsidian running; when it isn't, it prints `INDEX-DIVERGENCE: SKIPPED`
+   — report that line verbatim as its own category, not as a pass. Divergence findings mean
    the two views of the graph disagree; which side is wrong is a judgment for
    *after* the report. The filesystem scripts in steps 1–2 remain authoritative
    for blocking decisions either way.

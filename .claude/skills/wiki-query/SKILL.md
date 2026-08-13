@@ -1,26 +1,19 @@
 ---
 name: wiki-query
 description: >-
-  Answer a question from the CAG vault's `wiki/` notes, returning a grounded answer
-  plus the evidence it stands on. Use this whenever the user asks what the vault,
-  wiki, notes, or "we" know or say about a topic — "what do we know about X",
-  "does the vault have anything on Y", "what did I capture about Z",
-  "remind me what we decided about..." — and equally
-  when they ask a substantive question in a domain the vault covers (AI engineering,
-  agentic systems, context engineering, business planning, startups, legal entity
-  form, liability, finance, tax) without naming the vault at all. Reach for it
-  before answering from general knowledge on those topics: the vault holds positions,
-  recorded disagreements, and credibility warnings that a from-memory answer will
-  silently contradict. Also use it when the user is about to make a decision the
-  vault has material on, or asks what the vault is missing on a subject.
-  Do NOT use it to process `_raw` or create notes — that is `wiki-ingest` — or to
-  hunt for new links between existing notes, which is the connection pass.
-  Do NOT use it when the user wants to *reach* a note rather than learn what it says
-  — "find the note on X", "open our note about Y", "where is the note where we
-  discuss Z", "pull up the Fargate note" — that is `wiki-find`, which opens one note
-  in Obsidian without reading it. The verb decides: what/how/does/remind me are
-  questions and belong here; find/open/where/show me/take me to are navigation and
-  belong to `wiki-find`.
+  Answer a question from the CAG vault's `wiki/` notes, returning a grounded answer plus
+  the evidence it stands on. Use whenever the user asks what the vault, wiki, notes, or
+  "we" know, say, or decided about a topic, or what the vault is missing on it — and
+  equally when they ask a substantive question in a domain the vault covers (AI
+  engineering, agentic systems, context engineering, business planning, startups, legal
+  entity form, liability, finance, tax). Prefer it to general knowledge there: the vault
+  holds positions, recorded disagreements, and credibility warnings a from-memory answer
+  will silently contradict.
+  Do NOT use to process `_raw` or create notes (`wiki-ingest`), or to hunt for new links
+  between notes (`wiki-connect`). Do NOT use when the user wants to *reach* a note
+  rather than learn what it says — that is `wiki-find`. The verb decides:
+  what/how/does/remind me are questions and belong here; find/open/where/show me/take me
+  to are navigation and belong to `wiki-find`.
 ---
 
 # Wiki Query
@@ -78,8 +71,8 @@ never a position, or on your own priors wearing the vault's voice.
 
 Read the map, read the notes, follow the links, then verify. In practice:
 
-**Search surface.** Prefer the MCP CLI (`python .claude/scripts/obsidian_mcp.py`,
-contract in `.claude/references/obsidian-mcp-cli.md`) over raw grep where the two
+**Search surface.** Prefer the vault CLI (`python .claude/ideaverse-cli/cli.py`,
+contract in `.claude/references/ideaverse-cli.md`) over raw grep where the two
 overlap: `search` returns ranked hits, `query --tag/--links-to` reads the graph's
 own metadata, and `tags` lists the vault's controlled vocabulary with counts. On
 **exit code 7** (Obsidian not running) every use below falls back to the grep
@@ -88,15 +81,31 @@ nothing below about *discipline* changes: candidates still get read in full, the
 ceiling still holds, and ranked results are still your judgment's input, not its
 replacement.
 
-**Start with the MOCs — they beat grep.** Cluster headings and one-line hooks are the
+**Start with the MOCs — they beat grep.** Cluster names and one-line hooks are the
 vault's own vocabulary for its own contents, which is exactly what a question needs.
-Read the topically relevant MOC(s) **in full**; from every other MOC read
-`## Cross-domain bridges` and `## Open Questions`.
+Read them in two steps rather than whole:
+
+```bash
+python .claude/ideaverse-cli/cli.py mocs "<domain>"     # routing, positions, bridges
+python .claude/ideaverse-cli/cli.py read "wiki/<D>/<D> MOC.md" \
+    --heading "<D> MOC" "Notes" "<Cluster>"             # the one cluster you picked
+```
+
+`mocs` returns **navigation, not content**: the focus domain's cluster routing,
+its settled `## Positions`, its Open Questions, every bridge touching it, and one
+routing line per other domain. Pick a cluster from the routing block, then read
+just that cluster. Never read a MOC whole — that was the 135 KB habit this
+contract replaced, and the cluster you want is about 2 KB of it.
+
+Bridge output is capped and says how many it dropped; narrow with
+`bridges --domain "<D>" --topic <term>` rather than raising the cap. On exit 7,
+read the MOC files' `## Routing` and `## Positions` sections directly and
+`grep <domain> wiki/Bridges.md` for the connections.
 
 That second part is not a formality. A question that looks purely technical routinely
 has its answer changed by the Legal MOC's client-data-access questions or the Finance
 MOC's run-cost bridge. You rarely need another domain's inventory; you need its
-connections. (Bridges only exist where someone already found the connection — genuinely
+connections — which is why bridges are a filtered ledger query rather than a read. (Bridges only exist where someone already found the connection — genuinely
 novel cross-domain links are the connection pass's job, not this skill's.)
 
 **State the vocabulary translation out loud.** Say how you mapped the question's words

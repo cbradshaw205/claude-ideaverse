@@ -70,7 +70,7 @@ Verify once per session, not per file.
 
 **5. Read the domain MOCs.** O(1) per domain. This is the primary lookup and the reason MOCs exist. Full-vault frontmatter inventory is O(vault) and does not scale past a few hundred notes.
 
-Read the *topically relevant* MOCs in full. Then read the **`## Domain notes` section of every other MOC** — cheap, and it is the only defense against the blind spot below.
+`cli.py mocs "<Domain>"` returns the focus domain's routing, positions and every bridge touching it, plus one routing line per other domain; follow with `read --heading "<D> MOC" "Notes" "<Cluster>"` for the clusters the topic touches. **Never read a MOC whole** (`.claude/references/moc-structure.md`). Do not skip the other domains' routing and the bridge list — that is the only defense against the blind spot below.
 
 > **Measured failure (2026-08-10):** reading only topically-relevant MOCs produced two disconnected islands. Business Planning, Legal, and Finance accumulated 20 cross-domain links; AI Engineering had **zero** in either direction, despite the vault belonging to a company whose business *is* AI engineering. The efficiency optimization that made resolve scale is precisely what removed cross-domain discovery. The replaced full-inventory approach at least surfaced every title on every pass.
 
@@ -131,7 +131,7 @@ The most-skipped phase. Skipping it produces orphans that pass every automated c
 
 **14. Edit existing notes' `## Related` sections.** Obsidian generates backlinks automatically, but `## Related` is hand-maintained. Editing already-committed notes is normal ingestion work, not an exception.
 
-**15. Update the domain MOC(s)** with the new notes and a one-line hook each.
+**15. Update the domain MOC(s)**: each new note goes under its `### <Cluster>` in `## Notes` with a hook capped at 130 bytes; a cross-domain link goes to `wiki/Bridges.md` as one capped line, never into a MOC. Both are enforced — see `.claude/references/moc-structure.md`.
 
 **16. Update `wiki/tags.md`** only if a new tag was genuinely justified — applies to three or more notes and no existing tag covers it.
 

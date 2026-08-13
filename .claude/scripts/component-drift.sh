@@ -87,6 +87,14 @@ for entry in "${REGISTRIES[@]}"; do
   check "script" "$scripts"
   check "agent"  "$agents"
 
+  # ideaverse-cli is checked as ONE component: its internals police themselves
+  # (README command table and registry-vs-disk parity in tests/test_contract.py),
+  # so a registry names the package, not its files.
+  if [ -d "$VAULT/.claude/ideaverse-cli" ]; then
+    grep -qF 'ideaverse-cli' <<<"$mentioned" \
+      || findings+=("package on disk but not named in $label: ideaverse-cli")
+  fi
+
   # Reverse direction: the registry names a wiki-* skill or a *.sh/*.py/*.ps1 that
   # is gone. Scoped to those shapes so ordinary backticked prose isn't mistaken for
   # a component claim.
@@ -97,6 +105,20 @@ for entry in "${REGISTRIES[@]}"; do
   # against a registry that was correct. An extension is the more specific signal.
   while IFS= read -r m; do
     case "$m" in
+      *ideaverse-cli*)
+        # Tested before the extension shapes (order load-bearing again): a
+        # mention like `.claude/ideaverse-cli/cli.py` ends in .py but is a claim
+        # about the package, not about scripts/. Path-shaped mentions resolve
+        # against the vault root; anything else just asserts the package exists.
+        # Registries should path-qualify package files (`.claude/ideaverse-cli/...`)
+        # so bare names like `cli.py` never reach the scripts/ branch.
+        p="${m#python }"; p="${p%% *}"
+        case "$p" in
+          .claude/ideaverse-cli*)
+            [ -e "$VAULT/$p" ] || findings+=("$label names \`$m\` but $p does not exist") ;;
+          *)
+            [ -d "$VAULT/.claude/ideaverse-cli" ] || findings+=("$label names \`$m\` but .claude/ideaverse-cli does not exist") ;;
+        esac ;;
       *.sh|*.py|*.ps1)
         [ -f "$VAULT/.claude/scripts/$m" ] || findings+=("$label names script \`$m\` but .claude/scripts/$m does not exist") ;;
       wiki-*)

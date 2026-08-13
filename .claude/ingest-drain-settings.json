@@ -15,7 +15,7 @@
 
       "Bash(bash .claude/scripts/vault-check.sh)",
       "Bash(bash .claude/scripts/ingest-lock.sh:*)",
-      "Bash(python .claude/scripts/obsidian_mcp.py:*)",
+      "Bash(python .claude/ideaverse-cli/cli.py:*)",
 
       "Bash(git add:*)",
       "Bash(git commit:*)",

@@ -1,6 +1,13 @@
 ---
 name: wiki-eval
-description: Run the vault's eval harness — a versioned golden set of query and ingest-resolve cases graded deterministically — to measure whether wiki-query and wiki-ingest still perform as the vault grows. Use when the user asks to run the evals, eval the vault, regression-test the skills, check retrieval quality, or after any structural change (MOC split, folder reorganization, skill rewrite, model change). Do NOT use for testing a single new skill during development (that is skill-creator's loop), for grading research files (ingestion is that gate), or for vault health checks (that is wiki-lint — lint checks the graph's structure, this checks the skills' behavior).
+description: >-
+  Run the vault's eval harness — a versioned golden set of query and ingest-resolve
+  cases, graded deterministically — to measure whether `wiki-query` and `wiki-ingest`
+  still perform as the vault grows. Use when the user asks to run the evals, eval the
+  vault, regression-test the skills, or check retrieval quality, and after any
+  structural change: MOC split, folder move, skill rewrite, model change. Do NOT use to
+  test a new skill in development (skill-creator), to grade research files (that is
+  ingestion), or for graph health checks (`wiki-lint`).
 allowed-tools: [Bash, Read, Grep, Glob, Write, Agent]
 ---
 

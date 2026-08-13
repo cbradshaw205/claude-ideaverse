@@ -100,9 +100,10 @@ The **disagreement probe**. The vault deliberately holds an unresolved conflict 
 (`Governance as AI Context Supply` vs `Just-in-Time Context Retrieval`), so a retrieval
 that flattens it fails invisibly.
 
-**F7 — The anti-flattening mechanism lives in MOC `## Domain notes`.** The AI Engineering
-MOC carries an explicit bullet: *"Live disagreement in this domain — do not treat as
-settled,"* naming both notes, the reconciliation, and the deciding question. **Tier 0
+**F7 — The anti-flattening mechanism lives in MOC `## Positions`.** The AI Engineering
+MOC carries an explicit line naming the disagreement, the reconciliation, and the
+deciding question. (It sat in `## Domain notes` until the 2026-08-13 MOC redesign
+moved domain judgment into `## Positions`; the mechanism is unchanged.) **Tier 0
 delivered the warning label before a single note was read.** Both underlying notes
 cross-reference each other, but only the MOC frames the conflict as unsettled up front.
 
@@ -223,9 +224,9 @@ Each reads the same files differently, and each division is justified by its job
 
 | Skill | Reads | Because |
 | --- | --- | --- |
-| **wiki-ingest** | Topical in full + `## Domain notes` of all | Placement needs to know what exists everywhere |
-| **wiki-query** | Topical in full + **bridges** + Open Questions of all | A question needs connections, not inventories |
-| **connection pass** | `## Domain notes` of all, **no gating** | Its whole job is finding what the other filters missed |
+| **wiki-ingest** | Focus routing + topical clusters + every domain's routing | Placement needs to know what exists everywhere |
+| **wiki-query** | Focus routing + one cluster + **filtered bridges** + Open Questions | A question needs connections, not inventories |
+| **connection pass** | `## Routing` + `## Positions` of all + the whole ledger, **no gating** | Its whole job is finding what the other filters missed |
 
 The residual risk of query's Tier B: **bridges only exist where someone already found the
 connection.** A genuinely novel cross-domain relevance that no bridge records will be

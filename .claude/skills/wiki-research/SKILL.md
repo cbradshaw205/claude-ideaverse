@@ -1,6 +1,14 @@
 ---
 name: wiki-research
-description: Research a knowledge gap for the CAG vault — query the vault first, then fill what it lacks using parallel web-searching agents, delivering one attributed, credibility-assessed research file to _raw for later ingestion. Use whenever the user asks to research a topic for the vault, fill or work a gap from the query-gap register, chase down an Open Question, ingest a cited-but-unread source, find sources on a subject the vault lacks, or types /wiki-research — even when they phrase it as "look into X for the wiki" or "we should get material on Y". Do NOT use to answer questions from existing notes (wiki-query), to process files already in _raw (wiki-ingest), or to fire automatically on gap discovery — this skill is v1: human-triggered only, never invoked on your own initiative.
+description: >-
+  Research a knowledge gap for the CAG vault — query the vault first, then fill what it
+  lacks with parallel web-searching agents, delivering one attributed,
+  credibility-assessed research file to `_raw` for later ingestion. Use when the user
+  asks to research a topic for the vault, fill or work a gap from the query-gap
+  register, chase down an Open Question, chase a cited-but-unread source, or find
+  sources on a subject the vault lacks — including "look into X for the wiki". Do NOT
+  use to answer from existing notes (`wiki-query`) or to process files already in `_raw`
+  (`wiki-ingest`). v1 is human-triggered only — never fire it on your own initiative.
 allowed-tools: [Read, Grep, Glob, Write, Agent, Skill]
 ---
 

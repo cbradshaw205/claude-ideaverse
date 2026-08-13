@@ -34,7 +34,7 @@ Determine what changed since the last pass (timestamp file, or note count delta)
 
 ### Phase 2 — Load the full map
 
-Read the `## Domain notes` and index sections of **every** MOC — all domains, no relevance gating.
+Read the `## Routing` and `## Positions` of **every** MOC, plus `wiki/Bridges.md` — all domains, no relevance gating. Pull a cluster's `## Notes` only for a candidate you are actually pursuing (`.claude/references/moc-structure.md`).
 
 This is the entire point of the pass. Ingestion reads MOCs filtered by topical relevance, and that filter is what created the islands. Here the filter is removed deliberately.
 
@@ -74,7 +74,7 @@ Report a second, distinct category: **connection implied but no note exists.** O
 
 Only after a human accepts:
 1. Edit **both** notes' `## Related` sections — Obsidian backlinks are automatic, `## Related` is not
-2. Add the bridge to each affected MOC's `## Domain notes` section, so future *ingestion* passes inherit it
+2. Add the bridge to `wiki/Bridges.md` as one capped line — recorded once, from whichever side found it, so future *ingestion* passes inherit it
 3. Run `bash .claude/scripts/vault-check.sh`
 
 Step 2 is what makes the fix durable. Without it the connection helps only material that arrived before the pass.

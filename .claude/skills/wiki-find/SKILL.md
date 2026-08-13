@@ -1,17 +1,15 @@
 ---
 name: wiki-find
 description: >-
-  Find the single most relevant note in the CAG vault and open it in Obsidian. Use
-  whenever the user wants to *get to* a note rather than be told what it says — "find
-  the note on X", "open our note about Y", "pull up Z", "where is the note where we
-  talk about...", "take me to...", "show me where the vault covers...". Reach for it on
-  any request whose verb is find / open / where / show me / pull up / take me to, even
-  when the user never says "note" or "Obsidian", and even when they describe the note's
-  contents instead of naming it. The deliverable is a file open on their screen, not prose.
-  Do NOT use it when the user wants an answer assembled from the notes — "what do we know
-  about X", "what did we decide", "how does Y work" — that is `wiki-query`. Not for
-  creating notes (`wiki-ingest`), link-hunting (the connection pass), or health checks
-  (`wiki-lint`).
+  Find the single most relevant note in the CAG vault and open it in Obsidian. Use when
+  the user wants to *get to* a note rather than be told what it says — "find the note on
+  X", "open our note about Y", "pull up Z", "where is the note where we talk about...",
+  "take me to...", "show me where the vault covers..." — including when they describe
+  the note's contents instead of naming it, or never say "note" or "Obsidian".
+  Deliverable is a file open on their screen, not prose. Do NOT use when they want an
+  answer assembled from the notes ("what do we know about X", "what did we decide") —
+  that is `wiki-query`. Not for creating notes (`wiki-ingest`), link-hunting
+  (`wiki-connect`), or health checks (`wiki-lint`).
 ---
 
 # Wiki Find
@@ -48,7 +46,7 @@ may overrule.
 **1. Look up the name.** Pass the request's distinctive noun phrases as terms:
 
 ```bash
-python .claude/scripts/vault-name-index.py "attention budget" "context window"
+python .claude/ideaverse-cli/cli.py index names "attention budget" "context window"
 ```
 
 Only matching notes print, which is what keeps this cheap as the vault grows. If nothing
@@ -64,7 +62,7 @@ confirm what the name already told you.
 **3. Still nothing → ranked search.**
 
 ```bash
-python .claude/scripts/obsidian_mcp.py search "<core terms>" --limit 5
+python .claude/ideaverse-cli/cli.py search "<core terms>" --limit 5
 ```
 
 This earns its place on requests with no lexical handle at all. Read the **snippets**,
@@ -74,7 +72,7 @@ Cost Boundary]] prices the compute…*" is a signpost, not a destination.
 **4. Two or three candidates → `map` them.**
 
 ```bash
-python .claude/scripts/obsidian_mcp.py map "<path>"
+python .claude/ideaverse-cli/cli.py map "<path>"
 ```
 
 Heading trees separate notes that share vocabulary without sharing subject. Frontmatter
@@ -83,7 +81,7 @@ names help too: `credibility`, `url`, and `source-type` mark an ingested source 
 **5. Open exactly one, in a new pane.**
 
 ```bash
-python .claude/scripts/obsidian_mcp.py open "<path>" --new-leaf
+python .claude/ideaverse-cli/cli.py open "<path>" --new-leaf
 ```
 
 `--new-leaf` protects whatever the user was mid-edit on; a stray tab is the cheaper

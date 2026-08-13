@@ -65,7 +65,8 @@ When creating notes, use a pre-existing template. Review the [templates.md](temp
 - Research topics and save findings to resources/
 
 ## Vault invariants
-- Adding, moving, or archiving a note requires updating its domain MOC in the same change
+- Adding, moving, or archiving a note requires updating its domain MOC in the same change. **Before editing a MOC or recording a cross-domain link, read `.claude/references/moc-structure.md`** — the five-section shape, the line budgets, and the bridge-ledger format are enforced by `vault-check.sh`
+- Never read a MOC whole: `cli.py mocs "<Domain>"`, then `read --heading "<D> MOC" "Notes" "<Cluster>"` for the one cluster you need
 - Check `wiki/tags.md` before using a tag; a note's domain tag matches its top-level folder
 - Create a note only if it will accumulate from future sources AND be linked from an unrelated note — otherwise it's a section in an existing note
 - Run `bash .claude/scripts/vault-check.sh` after any structural change

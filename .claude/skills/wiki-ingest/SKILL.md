@@ -1,14 +1,13 @@
 ---
 name: wiki-ingest
 description: >-
-  Ingest one unprocessed file from the CAG vault's `_raw` directory into `wiki/` as
-  templated, tagged, bidirectionally-linked notes, then archive the source with
-  two-way provenance. Use this whenever the user mentions `_raw`, ingesting or
-  processing or capturing raw files, turning a document/article/clipping into notes,
-  adding material to the wiki or vault, working through the inbox, or asks "what's in
-  _raw" — even when they don't name the folder or the skill. Also use it when they
-  hand over an article, PDF, or web clipping and want it captured as notes rather
-  than summarized in chat.
+  Ingest one unprocessed file from the CAG vault's `_raw` into `wiki/` as templated,
+  tagged, bidirectionally-linked notes, then archive the source with two-way provenance.
+  Use whenever the user mentions `_raw`, ingesting or processing or capturing raw files,
+  turning a document, article, or clipping into notes, adding material to the wiki or
+  vault, working through the inbox, or asks "what's in _raw" — even when they name
+  neither the folder nor the skill. Also use when they hand over an article, PDF, or web
+  clipping to capture as notes rather than summarize in chat.
 ---
 
 # Raw Ingestion
@@ -119,12 +118,13 @@ List `_raw` and pick one file. Before reading it in full, classify it:
 
 | Signal | Route |
 | --- | --- |
-| Markdown, text, PDF, image | Normal path (PDFs >10 pages need the `pages` parameter) |
+| Markdown, text, image | Normal path |
+| `.pdf` | **Convert first:** `bash .claude/scripts/pdf-extract.sh "<path to pdf>"` writes a markdown sibling into `_raw` and files the binary original in `_archived`; ingest the markdown. **Exit 7 means no converter is installed** — report that and stop, rather than guessing at contents you cannot read. Extraction keeps prose and loses figures, screenshots and table alignment, so if an extracted table or a figure is load-bearing for a note, say in the report that it was not visually verified. Default reading-order mode gets prose right and flattens code blocks and YAML onto one line; `--layout` preserves those line breaks but interleaves multi-column pages. **Re-run with `--layout` when the examples are the payload**, and compare rather than trusting either alone |
 | `.docx`, `.xlsx`, other binary | Convert first. Never guess at content you cannot read |
 | Too large for one Read | Chunk, and extract topics across **all** chunks before writing anything |
 | Structured records (a CSV of leads) | Not note material — ask |
 | Client names, contract terms, credentials | **Stop and ask** before fanning any of it into the wiki |
-| Source URL already in existing frontmatter | Possible re-ingest — check before extracting: `python .claude/scripts/obsidian_mcp.py query '{"in": ["<url>", {"var": "content"}]}'` sweeps frontmatter and body in one call (exit 7 → grep the URL across `wiki/` and `_archived/`) |
+| Source URL already in existing frontmatter | Possible re-ingest — check before extracting: `python .claude/ideaverse-cli/cli.py query '{"in": ["<url>", {"var": "content"}]}'` sweeps frontmatter and body in one call (exit 7 → grep the URL across `wiki/` and `_archived/`) |
 | Nothing worth extracting (receipt, logistics, bare URL) | Archive without notes, and **say so explicitly** |
 | Vendor blog, marketing content, analyst piece with a sponsor | Normal path, but separate the **transferable claim** from the **sales conclusion** — see below |
 
@@ -163,19 +163,21 @@ pass.
 
 **Write nothing during this phase.**
 
-**Read the MOCs.** Read topically relevant ones in full, then read the
-`## Domain notes` section of *every other* MOC. This second part is not optional
-padding — relevance-gating MOC reads is exactly what once left this vault with two
-disconnected islands (20 cross-domain links among the business domains, zero
-involving AI Engineering). Topical similarity is the wrong test for relevance.
+**Read the MOCs** with `python .claude/ideaverse-cli/cli.py mocs "<domain>"`, then
+`read --heading "<D> MOC" "Notes" "<Cluster>"` for the clusters the topic touches.
+That one call also returns **every bridge touching the domain and one routing line
+per other domain** — do not skip the other domains. Relevance-gating MOC reads is
+exactly what once left this vault with two disconnected islands (20 cross-domain
+links among the business domains, zero involving AI Engineering). Topical
+similarity is the wrong test for relevance.
 
 Ask explicitly: **does this topic bear on another domain?** Record a link when a
 note elsewhere would change how someone acts on this one. The valuable links are
 the non-obvious ones.
 
 **Search per candidate.** Search the term *and plausible synonyms* across `wiki/` —
-prefer the ranked form (`python .claude/scripts/obsidian_mcp.py search "<term>"
---files-only`; contract in `.claude/references/obsidian-mcp-cli.md`), which orders
+prefer the ranked form (`python .claude/ideaverse-cli/cli.py search "<term>"
+--files-only`; contract in `.claude/references/ideaverse-cli.md`), which orders
 candidates by relevance and sees through filename/alias mismatches; on exit 7 grep
 as before. Either way read what you find before classifying — ranked hits are
 discovery, not evidence. A term appearing in three notes with no file of its own is
@@ -246,12 +248,23 @@ decision-oriented — "which of these roles is currently uncovered at CAG" beats
 The most-skipped phase. Skipping it produces orphans that pass every automated check.
 
 - **Edit existing notes' `## Related` sections.** Obsidian generates backlinks automatically; `## Related` is hand-maintained. Editing already-committed notes is normal ingestion work, not an exception.
-- **Update the domain MOC(s)** with each new note and a one-line hook.
-- **Add any cross-domain bridge** to the MOC `## Domain notes` sections, so future ingests inherit it.
+- **Update the domain MOC(s)**: add the note under the right `### <Cluster>` in
+  `## Notes` with a one-line hook. **The hook is capped at 130 bytes** and
+  `vault-check.sh` blocks on it — say what the note is *for*, not what it argues.
+  If no cluster fits, add one to `## Routing` too; if a cluster passes ~25 notes,
+  split it rather than letting it grow.
+- **Add any cross-domain bridge as one line in `wiki/Bridges.md`**, not to a MOC:
+  `- DATE | Domain A <-> Domain B | [[Note A]] <-> [[Note B]] | claim` — exactly
+  two wikilinks, claim capped at 140 bytes, also blocking. Check it is not already
+  recorded from the other side first: `cli.py bridges --note "<Note>"`. Reasoning
+  belongs in the notes, not the ledger.
+- **A domain-level judgment that no single note owns** goes in that MOC's
+  `## Positions`, one capped line. This is where the vault's settled reading rules
+  live, and it is the section that keeps MOC growth linear.
 - **Update `wiki/tags.md`** only if a new tag was genuinely justified.
 - **Verify integration landed** — Obsidian indexes external writes in under a
   second, so each new note's inbound links are immediately queryable:
-  `python .claude/scripts/obsidian_mcp.py query --links-to "wiki/<path>"` must
+  `python .claude/ideaverse-cli/cli.py query --links-to "wiki/<path>"` must
   return the MOC and every note whose Related you edited. Empty output means the
   integration step above was skipped or a link is malformed — fix it now, not at
   lint time. (Exit 7 → skip; vault-check's dead-link pass still gates.)

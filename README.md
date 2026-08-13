@@ -72,19 +72,22 @@ notices unprocessed files and reminds you.
 | `bash` | Every check script is bash — Git Bash on Windows |
 | Python 3.11+ | The read layer and the graders — standard library only, no installs |
 
-## The MCP read layer (optional)
+## The read layer (optional)
 
 With the **Local REST API (with MCP)** plugin installed, Obsidian exposes its own
 live index over the Model Context Protocol while it is running, and
-`.claude/scripts/obsidian_mcp.py` puts that behind a CLI: ranked full-text search,
-JsonLogic metadata queries, targeted section reads, document maps, and the
-whole-vault link graph, without grepping and re-parsing YAML.
+`.claude/ideaverse-cli/cli.py` puts that behind a CLI: ranked full-text search,
+JsonLogic metadata queries, targeted section reads, document maps, backlinks, a
+token-efficient MOC read, the vault's name/alias index, and the whole-vault link
+graph, without grepping and re-parsing YAML. Where the `obsidian` CLI binary is
+installed too, `search` and `backlinks` use it (better ranking, native backlinks)
+and degrade cleanly to the REST server without it.
 
 ```bash
-python .claude/scripts/obsidian_mcp.py status
-python .claude/scripts/obsidian_mcp.py search "context engineering" --limit 5
-python .claude/scripts/obsidian_mcp.py query --tag ai-engineering --folder "wiki/AI Engineering"
-python .claude/scripts/obsidian_mcp.py graph --prefix wiki/
+python .claude/ideaverse-cli/cli.py status
+python .claude/ideaverse-cli/cli.py search "context engineering" --limit 5
+python .claude/ideaverse-cli/cli.py query --tag ai-engineering --folder "wiki/AI Engineering"
+python .claude/ideaverse-cli/cli.py graph --prefix wiki/
 ```
 
 Two properties are load-bearing:
@@ -107,18 +110,24 @@ alongside the token, which is why it is gitignored and why every machine
 configures its own. Override with `OBSIDIAN_API_KEY`, `OBSIDIAN_HOST`, and
 `OBSIDIAN_PORT` when calling from elsewhere.
 
-Operating contract: `.claude/references/obsidian-mcp-cli.md`. After any Obsidian
-or plugin update, re-verify with `python .claude/scripts/obsidian_mcp_test.py`,
-which checks the layer against filesystem ground truth.
+Operating contract: `.claude/references/ideaverse-cli.md`. Architecture and the
+`obsidian` binary's hazards: `.claude/ideaverse-cli/README.md`. After any
+Obsidian or plugin update, re-verify with
+`python .claude/ideaverse-cli/tests/run.py`, which checks the layer against
+filesystem ground truth (`--offline` runs the contract checks with Obsidian
+closed).
 
-**Three of its tests need repointing before that suite runs on your vault.**
-`t_document_map`, `t_targeted_read`, and `t_links` each read one specific note
-off disk — a note from the vault this system was built in, which your clone does
-not have — so they raise `FileNotFoundError` rather than skipping. Set `rel` in
-each to a note of your own with nested headings and frontmatter, and adjust the
-heading path and frontmatter key `t_targeted_read` asserts on. The remaining
-tests — listings, search parity, tag coverage, freshness, concurrency — compare
-the server against your own filesystem and are portable as they stand.
+**The live suites carry vault-specific probes that need repointing before they
+run on your vault.** `test_rest.py`, `test_cli_backend.py`, and
+`test_commands.py` each pin concrete content from the vault this system was
+built in — a `PROBE_NOTE` path with its heading path and frontmatter title, a
+`wiki/Finance` listing, a `databases` tag, a "prompt caching" search, and an
+"ai engineering" MOC — so they fail rather than skipping on your clone. Point
+those constants at a note of your own with nested headings and frontmatter, and
+a tag, folder, and MOC you actually have. The offline suites
+(`test_contract.py`, `test_errors.py`) and the structural live checks compare
+the tool against its own registry and your own filesystem and are portable as
+they stand.
 
 This is the same tradeoff as the eval harness below: the checks that assert
 against real vault content are worth more than generic ones, and the cost is
@@ -158,7 +167,8 @@ Check state without touching the queue: `bash .claude/scripts/ingest-drain.sh --
 | `.claude/skills/` | The nine skills above, one `SKILL.md` each |
 | `.claude/agents/` | Subagents the skills fan out to — searchers, link scout, retraction tracer |
 | `.claude/references/` | The long-form workflows skills load on demand, kept out of the skill bodies |
-| `.claude/scripts/` | Deterministic checks, the read-layer CLI, the clipper, the drain, the hooks |
+| `.claude/scripts/` | Deterministic checks, the clipper, the PDF extractor, the drain, the hooks |
+| `.claude/ideaverse-cli/` | The read layer — commands, backends, and its own test suite |
 | `.claude/evals/` | Versioned golden set plus synthetic fixtures |
 | `templates/` | One template per note type — see `templates/templates.md` |
 | `wiki/` | Your notes, one folder per domain. Ships with only the tag registry |
@@ -179,17 +189,17 @@ still goes through you or a skill's own gate.
 
 | Script | Purpose |
 | --- | --- |
-| `vault-check.sh` | **Blocking** invariants: dead links, MOC coverage, tag registry, provenance |
+| `vault-check.sh` | **Blocking** invariants: dead links, MOC coverage and contract, tag registry, provenance |
 | `vault-lint.sh` | Advisories: graph degree, frontmatter, empty sections, stale index, staleness |
-| `vault-lint-index.py` | Obsidian's live resolver vs the filesystem; skips cleanly offline |
-| `vault-name-index.py` | `wiki-find`'s name + alias lookup |
-| `obsidian_mcp.py` | The MCP read layer CLI |
-| `obsidian_mcp_test.py` | 15-check verification suite for that layer |
 | `wiki-clip.sh` | Web clipper → `_raw/`, one file per URL, deduped against prior clips |
+| `pdf-extract.sh` | PDF → markdown in `_raw/`, binary original filed to `_archived/` |
 | `fetch-sources.sh` | Parallel batch fetcher for research searchers |
 | `eval-grade.py` | Deterministic grader for the golden set |
 | `ingest-drain.sh` | Unattended one-file-per-run drain of `_raw/` |
 | `ingest-lock.sh` | The shared ingest mutex |
+
+The read layer lives in its own package, `.claude/ideaverse-cli/` (commands,
+backend tooling, and its test suite) — see *The read layer* above.
 
 ## Conventions
 
@@ -200,6 +210,11 @@ Full conventions live in [CLAUDE.md](CLAUDE.md). In brief:
   A tag must contain a non-digit character, so year tags nest: `year/2026`, never `2026`.
 - Internal connections use `[[wikilinks]]`; tasks use `- [ ]` / `- [x]`.
 - Adding, moving or archiving a note updates its domain MOC in the same change.
+  MOCs are written for agents, not readers — five fixed sections, budgeted lines,
+  never read whole. The contract is `.claude/references/moc-structure.md` and
+  `vault-check.sh` blocks on it.
+- Cross-domain connections are one line each in the `wiki/Bridges.md` ledger,
+  retrieved filtered, never written as prose inside a MOC.
 - Nothing is deleted — notes move to `_archived/`.
 - Run `bash .claude/scripts/vault-check.sh` after any structural change.
 - Note filenames contain spaces. Always quote paths and use `find -print0` —

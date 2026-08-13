@@ -1,6 +1,14 @@
 ---
 name: wiki-retract
-description: Retract bad-sourced information from the CAG vault — trace every note, claim, MOC row, and bridge resting on a discredited source, propose the full cleanup, and apply it only after explicit human approval. Use when the user says a source was wrong, fabricated, or discredited, asks to retract or pull a source or note, distrusts material that made it into the wiki, or wants claims derived from a specific source removed. Do NOT use for archiving obsolete-but-still-valid notes (that is a manual move), deleting anything (this skill never deletes — vault invariant: archive, never delete), routine graph cleanup (wiki-lint), or filtering sources during research (the research reviewer does that before ingestion).
+description: >-
+  Retract bad-sourced information from the CAG vault — trace every note, claim, MOC row,
+  and bridge resting on a discredited source, propose the full cleanup, and apply it
+  only after explicit human approval. Use when the user says a source was wrong,
+  fabricated, or discredited, asks to retract or pull a source or note, distrusts
+  material that reached the wiki, or wants claims derived from a specific source
+  removed. Do NOT use to archive obsolete-but-valid notes (a manual move), to delete
+  anything (vault invariant — archive, never delete), for routine graph cleanup
+  (`wiki-lint`), or to filter sources during research.
 allowed-tools: [Read, Grep, Glob, Edit, Write, Bash, Agent, AskUserQuestion]
 ---
 
@@ -46,10 +54,10 @@ order of magnitude, and tracing the wrong scope wastes the expensive phase.
 
 ### 2. Propose (read-only)
 First, generate the link-graph snapshot the tracer traces from (requires Obsidian
-running; contract in `.claude/references/obsidian-mcp-cli.md`):
+running; contract in `.claude/references/ideaverse-cli.md`):
 
 ```bash
-python .claude/scripts/obsidian_mcp.py graph > <scratchpad>/link-graph.jsonl
+python .claude/ideaverse-cli/cli.py graph > <scratchpad>/link-graph.jsonl
 ```
 
 One line per note: `links`, `backlinks`, `aliases`, `derivedFrom`, `tags` — from

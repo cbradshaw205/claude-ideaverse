@@ -1,6 +1,13 @@
 ---
 name: wiki-clip
-description: Clip a web page into the CAG vault's `_raw` as clean markdown, via the defuddle.md reader. Use whenever the user hands over a URL and wants it kept, captured, clipped, saved, read into the vault, or "grabbed for later" — and equally when they paste a bare link with no instructions in a vault context, or say things like "save this article", "clip this", "add this page to _raw", "get this into the wiki". Reach for it on any request whose object is a URL and whose verb is save / clip / capture / grab / keep / read into the vault, even when they never name `_raw` or the skill. Do NOT use it to research a topic that has no URL yet — that is `wiki-research`, which searches the web and writes an attributed research file. Do NOT use it to turn a `_raw` file into notes — that is `wiki-ingest`, the gate that decides what enters `wiki/`. Do NOT use it to answer a question about a page's contents (`wiki-query`) or to open an existing note (`wiki-find`). The deliverable here is one file sitting in `_raw`, not notes and not prose.
+description: >-
+  Clip a web page into the CAG vault's `_raw` as clean markdown via the defuddle.md
+  reader. Use whenever the user hands over a URL to save, clip, capture, grab, keep, or
+  read into the vault — including a bare pasted link with no instructions, "save this
+  article", or "add this page to _raw". Deliverable is one file in `_raw`, not notes and
+  not prose. Do NOT use to research a topic with no URL yet (`wiki-research`), to turn a
+  `_raw` file into notes (`wiki-ingest`), to answer a question about a page's contents
+  (`wiki-query`), or to open an existing note (`wiki-find`).
 allowed-tools: [Bash, Read, WebFetch]
 ---
 

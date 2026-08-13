@@ -1,6 +1,13 @@
 ---
 name: wiki-connect
-description: Run the vault's connection pass — hunt for links and cross-domain bridges that should exist between notes already in wiki/ and propose them to a report, never applying them. Use when the user asks to run the connection pass, find new links or bridges between notes, connect the vault, or when the connection-due hook announces a pass is owed (after 10 ingests or daily, whichever first). Do NOT use for linking the notes an ingest is currently creating (ingest's Phase 5 integrates its own material), for answering questions (wiki-query), for structural link checks like dead links or orphans (wiki-lint), or to apply previously proposed links — applying an accepted proposal is a manual edit with vault-check after, outside this skill.
+description: >-
+  Run the vault's connection pass — hunt for links and cross-domain bridges that should
+  exist between notes already in `wiki/` and propose them to a report, never applying
+  them. Use when the user asks to run the connection pass, find new links or bridges
+  between notes, connect the vault, or when the connection-due hook says a pass is owed.
+  Do NOT use for the notes an ingest is currently creating (its Phase 5 does that), for
+  answering questions (`wiki-query`), for dead-link or orphan checks (`wiki-lint`), or
+  to apply an accepted proposal — that is a manual edit plus vault-check.
 allowed-tools: [Read, Grep, Glob, Write, Bash, Agent]
 ---
 
@@ -37,10 +44,10 @@ manual edit (with `vault-check.sh` after), not this skill's job.
 1. **Scope the focus set.** Read `.claude/.connection-state` and the proposals
    report. The focus set is the notes ingested since the last pass plus any notes
    those touched. Discover it with one query (contract in
-   `.claude/references/obsidian-mcp-cli.md`):
+   `.claude/references/ideaverse-cli.md`):
 
    ```bash
-   python .claude/scripts/obsidian_mcp.py query --folder wiki \
+   python .claude/ideaverse-cli/cli.py query --folder wiki \
        '{">=": [{"var": "frontmatter.date-created"}, "<last_pass date>"]}'
    ```
 
@@ -53,14 +60,15 @@ manual edit (with `vault-check.sh` after), not this skill's job.
    against:
 
    ```bash
-   python .claude/scripts/obsidian_mcp.py graph --prefix wiki/ > <scratchpad>/link-graph.jsonl
+   python .claude/ideaverse-cli/cli.py graph --prefix wiki/ > <scratchpad>/link-graph.jsonl
    ```
 
    (Exit 7 → no snapshot; the scout greps instead, and this pass's proposals
    should say so.) Spawn one `connection-scout` agent
    (`.claude/agents/connection-scout.md`) with the focus set, the vault root, and
-   the snapshot path (or "no snapshot — grep for existing links"). It reads all
-   MOCs plus the focus notes in full and returns PROPOSAL blocks plus a summary
+   the snapshot path (or "no snapshot — grep for existing links"). It reads every
+   MOC's routing and positions plus `wiki/Bridges.md`, then the focus notes in
+   full, and returns PROPOSAL blocks plus a summary
    of candidates considered and dropped. (One agent, not a fan-out — escalate to
    parallel scouts only if vault growth makes a single pass's reading list
    unmanageable, per the complexity ladder. If the agent type isn't registered

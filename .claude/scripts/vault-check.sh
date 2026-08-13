@@ -7,6 +7,14 @@
 #   2. MOC coverage        — every note is indexed in a Map of Content
 #   3. Tag registry        — every tag is registered; no retired tags in use
 #   4. Provenance          — every derived note records derived-from
+#   5. MOC contract        — the agent-retrieval shape: required headings and
+#                            the line budgets that keep MOC growth linear
+#
+# All five block (exit 1) — this is wiki-ingest's gate. Check 5 shipped advisory
+# on 2026-08-13 while the seven MOCs were migrated one at a time, because failing
+# an unrelated ingest over a not-yet-migrated MOC is the false failure that
+# teaches people to ignore the checks that matter. It became blocking the same
+# day, once every MOC passed it.
 #
 # NOTE: all path iteration is null-delimited. Vault filenames contain spaces;
 # unquoted $(find ...) word-splits on them and silently produces false results.
@@ -18,14 +26,16 @@ VAULT_NOTES=()
 while IFS= read -r -d '' f; do VAULT_NOTES+=("$f"); done \
   < <(find wiki -name '*.md' -print0)
 
+# Bridges.md is the cross-domain bridge ledger, not a note: no frontmatter, no
+# provenance, not indexed by a MOC. Same standing as tags.md.
 CONTENT_NOTES=()
 while IFS= read -r -d '' f; do CONTENT_NOTES+=("$f"); done \
-  < <(find wiki -name '*.md' ! -name '*MOC.md' ! -name 'tags.md' -print0)
+  < <(find wiki -name '*.md' ! -name '*MOC.md' ! -name 'tags.md' ! -name 'Bridges.md' -print0)
 
 fail=0
-section() { printf '\n=== %s ===\n' "$1"; }
-ok()      { printf '  OK — %s\n' "$1"; }
-bad()     { printf '  FAIL — %s\n' "$1"; fail=1; }
+section()  { printf '\n=== %s ===\n' "$1"; }
+ok()       { printf '  OK — %s\n' "$1"; }
+bad()      { printf '  FAIL — %s\n' "$1"; fail=1; }
 
 # ---------- 1. wikilink integrity ----------
 section "Wikilink integrity"
@@ -51,6 +61,26 @@ for f in "${CONTENT_NOTES[@]}"; do
   fi
 done
 [ "$found" -eq 0 ] && ok "every note reachable from a MOC"
+
+# Per-domain coverage. The check above pools every MOC's links, so a note is
+# "covered" even when the only mention is a bridge paragraph in a neighbouring
+# domain's MOC. The redesign makes each domain's MOC answerable for its own
+# notes; until the migration lands this reports rather than fails.
+found=0
+while IFS= read -r -d '' dir; do
+  domain=$(basename "$dir")
+  moc="$dir/$domain MOC.md"
+  if [ ! -f "$moc" ]; then
+    bad "domain has no MOC -> wiki/$domain"; found=1; continue
+  fi
+  links=$(grep -o '\[\[[^]]*\]\]' "$moc" | sed 's/\[\[//;s/\]\]//' | cut -d'|' -f1 | sort -u)
+  while IFS= read -r -d '' f; do
+    b=$(basename "$f" .md)
+    printf '%s\n' "$links" | grep -qxF "$b" \
+      || { bad "not indexed in its own domain MOC -> $b (wiki/$domain)"; found=1; }
+  done < <(find "$dir" -name '*.md' ! -name '*MOC.md' -print0)
+done < <(find wiki -mindepth 1 -maxdepth 1 -type d -print0)
+[ "$found" -eq 0 ] && ok "every note indexed in its own domain's MOC"
 
 # ---------- 3. tag registry ----------
 section "Tag registry"
@@ -108,6 +138,89 @@ for f in "${CONTENT_NOTES[@]}"; do
   elif [ "$n" -gt 1 ]; then bad "duplicate derived-from ($n) -> $f"; found=1; fi
 done
 [ "$found" -eq 0 ] && ok "every derived note records its source"
+
+# ---------- 5. MOC contract ----------
+# The agent-retrieval shape from the 2026-08-13 MOC redesign. Limits are BYTE
+# budgets: bytes are what cost tokens.
+#
+# The budget applies to the AUTHORED part of a line — the hook after the
+# wikilink, the claim after the ledger's link pair — never to the whole line.
+# Measuring the whole line was the first implementation and it was quietly
+# unfair: "White-Label and Subcontracting Channels" spends 42 bytes before its
+# author writes anything, so a bridge between two verbosely-named notes got less
+# room to say something than one between short-named notes. Nobody chose that,
+# and it was about to become a blocking rule.
+#
+# `## Positions` was added to the contract on 2026-08-13, during the first
+# domain migration. The approved plan treated `## Domain notes` as bridges; the
+# AI Engineering MOC showed it was two things — 40 lines of intra-domain
+# synthesis (settled positions, reading rules) ahead of the cross-domain
+# bridges. The synthesis is judgment that no note owns and the ledger cannot
+# hold, so it gets a bounded section of its own. It is bounded because positions
+# consolidate as they accumulate; they do not grow one per note.
+section "MOC contract"
+MOC_HEADINGS=("## Routing" "## Notes" "## Positions" "## Open Questions" "## Related")
+HOOK_MAX=130       # a note's hook, after its wikilink
+ROUTING_MAX=180    # a cluster's one-line description
+POSITION_MAX=210   # a position's claim
+CLAIM_MAX=140      # a bridge's claim, after the ledger's link pair
+before=$fail
+
+# Strip list marker, any leading wikilink, and the separator after it, leaving
+# what the author actually wrote.
+authored() {
+  printf '%s' "$1" | sed 's/^- *//; s/^\[\[[^]]*\]\]//; s/^[^A-Za-z0-9(*"]*//'
+}
+
+# $1 section heading, $2 budget, $3 label, $4 file
+budget_section() {
+  local moc="$4" line body
+  while IFS= read -r line; do
+    body=$(authored "$line")
+    [ "${#body}" -gt "$2" ] \
+      && bad "$3 ${#body} B > $2 -> $moc :: $(printf '%.50s' "$body")..."
+    # Exact heading match, not a prefix: `$0 ~ "^## Notes"` also matches
+    # `## Notes-On-Things`, which a probe caught linting the wrong section's
+    # lines against the wrong budget.
+  done < <(awk -v h="$1" '$0 == h {s=1;next} /^## /{s=0} s && /^- /' "$moc")
+}
+
+while IFS= read -r -d '' moc; do
+  for h in "${MOC_HEADINGS[@]}"; do
+    grep -qxF "$h" "$moc" || bad "missing heading '$h' -> $moc"
+  done
+  budget_section "## Notes"     "$HOOK_MAX"     "hook"     "$moc"
+  budget_section "## Routing"   "$ROUTING_MAX"  "routing"  "$moc"
+  budget_section "## Positions" "$POSITION_MAX" "position" "$moc"
+done < <(find wiki -name '*MOC.md' -print0)
+
+# Bridge ledger: one line per bridge, four ` | ` fields —
+#   - DATE | Domain A <-> Domain B | [[Note A]] <-> [[Note B]] | claim
+# Flat and greppable on purpose: it must stay usable when the CLI is not.
+LEDGER="wiki/Bridges.md"
+if [ -f "$LEDGER" ]; then
+  n=0
+  while IFS= read -r line; do
+    n=$((n + 1))
+    fields=$(printf '%s' "$line" | awk -F' \\| ' '{print NF}')
+    [ "$fields" -eq 4 ] || { bad "ledger line $fields fields, want 4 -> $(printf '%.54s' "$line")..."; continue; }
+    printf '%s' "$line" | grep -qE '^- 20[0-9]{2}-[0-9]{2}-[0-9]{2} \| ' \
+      || bad "ledger line missing leading ISO date -> $(printf '%.54s' "$line")..."
+    [ "$(printf '%s' "$line" | grep -o '\[\[[^]]*\]\]' | wc -l)" -eq 2 ] \
+      || bad "ledger line needs exactly 2 wikilinks -> $(printf '%.54s' "$line")..."
+    claim=$(printf '%s' "$line" | awk -F' \\| ' '{print $4}')
+    [ "${#claim}" -le "$CLAIM_MAX" ] \
+      || bad "ledger claim ${#claim} B > $CLAIM_MAX -> $(printf '%.50s' "$claim")..."
+    # Fence-aware: the file documents its own format with a worked example, and a
+    # naive `grep '^- '` would lint that example as a real entry. This vault has
+    # already paid for three parsers that disagreed about code fences.
+  done < <(awk '/^```/{f=!f; next} !f && /^- /' "$LEDGER")
+  printf '  note — bridge ledger present, %d entries checked\n' "$n"
+else
+  printf '  note — no bridge ledger yet (wiki/Bridges.md); the first cross-domain link creates it\n'
+fi
+
+[ "$fail" -eq "$before" ] && ok "all MOCs match the retrieval contract"
 
 # ---------- summary ----------
 section "Totals"

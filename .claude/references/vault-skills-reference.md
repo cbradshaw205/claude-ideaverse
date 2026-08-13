@@ -180,7 +180,8 @@ Budget: ~3 tool calls, zero notes read in full.
 **Why it looks up names rather than searching:** ranked search scores term density
 in body text, while ingest writes dated bridge paragraphs into *related* notes — so
 rank reliably surfaces referrers instead of subjects, and gets worse as the vault
-connects. `vault-name-index.py` matches filenames and aliases instead, and prints
+connects. The name index (`.claude/ideaverse-cli/cli.py index names`) matches
+filenames and aliases instead, and prints
 the full index when no term matches (the rescue path, not a failure: a note is
 often recognised in a list when its title shares no words with the request).
 Ranked `search` remains the step-3 fallback for requests with no lexical handle.
@@ -227,7 +228,8 @@ Zero proposals is a valid pass and is recorded as one.
 verbatim — `vault-check.sh` (blocking invariants: dead links, MOC coverage, tag
 registry, provenance), then `vault-lint.sh` (advisories: graph degree,
 frontmatter, empty sections, stale index, provenance ledger, staleness sweep,
-component registry), then `vault-lint-index.py` (Obsidian's live resolver vs the
+component registry), then `.claude/ideaverse-cli/cli.py index check --advisory`
+(Obsidian's live resolver vs the
 filesystem). Read-only; repairs are never applied.
 
 **Inputs**
@@ -318,13 +320,10 @@ had, so filtering the searchers' findings moved to where that context already is
 | --- | --- |
 | `vault-check.sh` | Blocking invariants — the gate `wiki-ingest` must pass |
 | `vault-lint.sh` | Advisories, always exit 0 |
-| `vault-lint-index.py` | Obsidian resolver vs filesystem cross-check; skips cleanly offline |
-| `vault-name-index.py` | Name + alias index; `wiki-find`'s lookup |
 | `component-drift.sh` | This file and the reference note vs what exists under `.claude/` |
 | `eval-grade.py` | Deterministic grader for the golden set |
-| `obsidian_mcp.py` | Read-only MCP client + CLI over the Local REST API plugin |
-| `obsidian_mcp_test.py` | 15 strict checks of that layer against filesystem ground truth |
 | `wiki-clip.sh` | Web clipper → `_raw`, one file per URL, with provenance dedupe |
+| `pdf-extract.sh` | PDF → markdown for the `_raw` queue; files the binary in `_archived`. Exit 7 = no converter installed |
 | `fetch-sources.sh` | Parallel batch fetcher for research searchers |
 | `raw-watch.sh` | Hook: announces the `_raw` queue and escalates deferrals |
 | `connection-due.sh` | Hook: announces when the connection pass is owed |
@@ -334,12 +333,28 @@ had, so filtering the searchers' findings moved to where that context already is
 | `register-drain-task.ps1` | Registers/removes the Windows task; owns the interval |
 | `sync-public.sh` | Exports the vault *system* to the public distribution repo |
 
+### The read layer (`.claude/ideaverse-cli/`)
+
+One CLI (`python .claude/ideaverse-cli/cli.py`), two backends — the Local REST API
+plugin's MCP server and the `obsidian` CLI binary — routed per command to whichever
+is better at the job. This is the skills' read surface: ranked hybrid `search`,
+JsonLogic `query`, targeted section `read`/`map`, `graph` (JSONL link graph),
+`backlinks`, `mocs` (the token-efficient MOC read), and `index` (the name/alias
+lookup and the resolver-vs-filesystem audit, absorbing the two retired index
+scripts). Read-only plus the guarded `open`. It is one component here on purpose:
+its internals police themselves (`.claude/ideaverse-cli/tests/run.py`
+registry-vs-disk parity, README command table), and its operating contract for
+skills is `ideaverse-cli.md` in references. Replaced the four 2026-08-12
+scripts — obsidian_mcp.py, its test suite, and the two index scripts —
+retired 2026-08-13.
+
 ### References (`.claude/references/`)
 
 `ingestion-workflow.md` and `retrieval-workflow.md` (the two pipelines in detail),
-`connection-pass.md` (the bar for a proposed link), `obsidian-mcp-cli.md` (the MCP
-read layer's operating contract and exit-code table), `publishing.md` (what leaves
-the private vault), and this file.
+`connection-pass.md` (the bar for a proposed link), `ideaverse-cli.md` (the vault
+read layer's operating contract and exit-code table), `moc-structure.md` (the MOC
+five-section shape, its enforced line budgets, and the bridge ledger — read before
+editing any MOC), `publishing.md` (what leaves the private vault), and this file.
 
 ### Reports (`.claude/reports/`)
 

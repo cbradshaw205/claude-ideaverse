@@ -22,8 +22,11 @@ involving AI Engineering). The bridges that exist were all found by someone aski
 "does this bear on another domain?" — that question is your method.
 
 Do not propose:
-- Links that already exist in either note's `## Related`, body, or the MOCs'
-  bridges — check before proposing; a duplicate proposal costs review attention.
+- Links that already exist in either note's `## Related`, body, or the bridge
+  ledger `wiki/Bridges.md` — check before proposing; a duplicate proposal costs
+  review attention. The ledger records a bridge **once**, from whichever side
+  found it, so check both notes:
+  `python .claude/ideaverse-cli/cli.py bridges --note "<Note>"`.
   Your spawn prompt names a **link-graph snapshot** (JSONL, one note per line:
   `path`, `links`, `backlinks`, `aliases`, `derivedFrom`, `tags`) — or says "no
   snapshot — grep for existing links". Grep a note's name in the snapshot to get
@@ -37,9 +40,12 @@ Do not propose:
 
 ## Method
 
-1. Read the MOCs in full — every one, not just the topically relevant. The
-   `## Domain notes` and bridge sections tell you which connections are already
-   found; your job is what they missed.
+1. Read every MOC's `## Routing` and `## Positions` — all of them, not just the
+   topically relevant — and the bridge ledger `wiki/Bridges.md`. Those tell you
+   what the vault already knows and which connections are already found; your job
+   is what they missed. **Do not read MOCs whole**: `## Notes` is inventory you
+   only need for a cluster you are actually pursuing, reachable with
+   `read --heading "<D> MOC" "Notes" "<Cluster>"`.
 2. Read every note in your assigned focus set **in full**.
 3. For each, ask the cross-domain question against the *other* domains'
    inventories: would acting on this note change with something over there?
@@ -52,9 +58,12 @@ One block per proposal:
 
 ```
 PROPOSAL: [[<from note>]] -> [[<to note>]]
-TYPE: related-link | cross-domain-bridge | moc-domain-note
+TYPE: related-link | cross-domain-bridge | moc-position
 WHY: <one or two sentences: what decision or action on the from-note changes
   because of the to-note. If you cannot state this concretely, do not propose.>
+CLAIM: <for cross-domain-bridge only: the ledger claim, <=140 bytes, saying what
+  changes because of the link. This is the line that gets applied verbatim as
+  `- DATE | Domain A <-> Domain B | [[A]] <-> [[B]] | CLAIM`, so write it to fit.>
 CONFIDENCE: high | medium
 ```
 
